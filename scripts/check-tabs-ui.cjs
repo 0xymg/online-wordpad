@@ -31,7 +31,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   assert.ok((await tabs(1)).some(stop => stop.position === 1440));
   dialog = await openTabs(); assert.equal(await dialog.getByRole('spinbutton', { name: 'Default interval (cm)', exact: true }).inputValue(), '1.00'); assert.equal(await dialog.getByRole('combobox', { name: 'Decimal separator', exact: true }).inputValue(), '٫'); await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   // A single ruler gesture is one undoable change; Escape leaves history alone.
-  await paragraphs.nth(1).click(); await page.getByRole('menuitem', { name: 'View', exact: true }).click(); await page.getByRole('menuitemcheckbox', { name: 'Ruler', exact: true }).click();
+  await paragraphs.nth(1).click();
   let marker = page.getByRole('button', { name: 'Right 2.54 cm', exact: true }); await marker.waitFor(); await page.waitForTimeout(200);
   const scale = await editor.evaluate(el => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).width)), before = await tabs(1), box = await marker.boundingBox();
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, moved = 1440 + Math.round(30 / (scale / 15));

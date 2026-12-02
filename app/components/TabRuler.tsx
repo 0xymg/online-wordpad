@@ -1,62 +1,338 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { applyTabChanges, readTabStops, type TabOperation } from "@/lib/tab-commands";
-import type { TabStop } from "@/lib/tab-stops";
-import { tabContentGeometry } from "@/lib/tab-layout";
 import { columnContentGeometryAtPos, COLUMN_FLOW_READY_EVENT } from "@/lib/column-flow";
+import { documentSections } from "@/lib/document-sections";
+import { formatParagraphs } from "@/lib/document-styles";
+import { PAGE_GEOMETRY_READY_EVENT, pageViewport } from "@/lib/page-image-position";
+import { effectiveParagraph } from "@/lib/paragraph-format";
+import { indentFromPosition, indentPosition, rulerTicks, TWIPS_PER_CM, type RulerIndents, type RulerIndent } from "@/lib/ruler-geometry";
+import { applyTabChanges, readTabStops, type TabOperation } from "@/lib/tab-commands";
 import { tabLabels } from "@/lib/tab-i18n";
+import { tabContentGeometry } from "@/lib/tab-layout";
+import type { TabStop } from "@/lib/tab-stops";
 import { useLocale } from "./I18nProvider";
-type Geometry=NonNullable<ReturnType<typeof tabContentGeometry>>;
-type Drag={state:EditorState;stop:TabStop;oldPosition:number|null;pointerId:number;position:number;remove:boolean;capture:HTMLElement};
-const symbols={left:"└",center:"┴",right:"┘",decimal:"⊥"};
-function paragraphPosition(state:EditorState):number|null{const {$head}=state.selection;for(let depth=$head.depth;depth>0;depth--)if(["paragraph","heading"].includes($head.node(depth).type.name))return $head.before(depth);return null;}
-function caretGeometry(view:EditorView,paragraphPos:number):Geometry|null{return columnContentGeometryAtPos(view,view.state.selection.head)??tabContentGeometry(view,paragraphPos);}
-export default function TabRuler({view,tick,onOpenDialog}:{view:EditorView|null;tick:number;onOpenDialog:()=>void}){
- const {locale}=useLocale(),t=tabLabels(locale),track=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null);
- const [geometry,setGeometry]=useState<Geometry|null>(null),[left,setLeft]=useState(0),[trackWidth,setTrackWidth]=useState(0),[preview,setPreview]=useState<{position:number;oldPosition:number|null;stop:TabStop;remove:boolean}|null>(null);
- const [alignment,setAlignment]=useState<Exclude<TabStop["alignment"],"clear">>("left"),[error,setError]=useState("");
- const readOnly=!view||view.isDestroyed||!view.editable;
- const snapshot=view&&!view.isDestroyed?readTabStops(view.state):null;
- const labels={left:t.left,center:t.center,right:t.right,decimal:t.decimal};
- useEffect(()=>{
-  if(!view)return;let frame=0;
-  const measure=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(view.isDestroyed||!track.current)return;const current=drag.current;if(current&&(!view.editable||view.state.doc!==current.state.doc||!view.state.selection.eq(current.state.selection))){drag.current=null;if(current.capture.hasPointerCapture(current.pointerId))current.capture.releasePointerCapture(current.pointerId);setPreview(null);}const pos=paragraphPosition(view.state),rect=track.current.getBoundingClientRect();setGeometry(pos===null?null:caretGeometry(view,pos));setLeft(rect.left);setTrackWidth(rect.width);});};
-  measure();window.addEventListener("resize",measure);window.addEventListener("scroll",measure,true);view.dom.addEventListener(COLUMN_FLOW_READY_EVENT,measure);const observer=new ResizeObserver(measure);if(track.current)observer.observe(track.current);observer.observe(view.dom);document.fonts?.addEventListener("loadingdone",measure);
-  return()=>{cancelAnimationFrame(frame);window.removeEventListener("resize",measure);window.removeEventListener("scroll",measure,true);view.dom.removeEventListener(COLUMN_FLOW_READY_EVENT,measure);observer.disconnect();document.fonts?.removeEventListener("loadingdone",measure);};
- },[view,tick]);
- useEffect(()=>{
-  if(!view)return;
-  const cancel=()=>{const current=drag.current;drag.current=null;if(current?.capture.hasPointerCapture(current.pointerId))current.capture.releasePointerCapture(current.pointerId);setPreview(null);};
-  const move=(e:PointerEvent)=>{const current=drag.current;if(!current||current.pointerId!==e.pointerId)return;if(view.isDestroyed||!view.editable||view.state.doc!==current.state.doc||!view.state.selection.eq(current.state.selection)){cancel();return;}const pos=paragraphPosition(current.state),g=pos===null?null:caretGeometry(view,pos),rect=track.current?.getBoundingClientRect();if(!g||!rect){cancel();return;}const sign=g.direction==="rtl"?-1:1;current.position=Math.max(0,Math.min(Math.floor(g.availableWidthTwips),Math.round((e.clientX-g.originClientX)*sign/g.cssPixelsPerTwip)));current.remove=e.clientY<rect.top-18||e.clientY>rect.bottom+18;setPreview({position:current.position,oldPosition:current.oldPosition,stop:current.stop,remove:current.remove});e.preventDefault();};
-  const up=(e:PointerEvent)=>{const current=drag.current;if(!current||current.pointerId!==e.pointerId)return;move(e);if(!drag.current)return;const operations:TabOperation[]=[];if(current.oldPosition!==null&&(current.remove||current.position!==current.oldPosition))operations.push({type:"remove",position:current.oldPosition});if(!current.remove&&(current.oldPosition===null||current.position!==current.oldPosition))operations.push({type:"upsert",stop:{...current.stop,position:current.position}});cancel();if(!operations.length)return;try{if(view.isDestroyed||!view.editable||view.state.doc!==current.state.doc||!view.state.selection.eq(current.state.selection))return;const tr=applyTabChanges(current.state,{operations});if(tr.docChanged)view.dispatch(tr);view.focus();setError("");}catch{setError(t.failed);}};
-  const key=(e:KeyboardEvent)=>{if(e.key==="Escape"&&drag.current){e.preventDefault();e.stopPropagation();cancel();}};
-  const pointerCancel=(e:PointerEvent)=>{if(drag.current?.pointerId===e.pointerId)cancel();};
-  window.addEventListener("pointermove",move,{passive:false});window.addEventListener("pointerup",up);window.addEventListener("pointercancel",pointerCancel);window.addEventListener("keydown",key,true);
-  return()=>{cancel();window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",pointerCancel);window.removeEventListener("keydown",key,true);};
- },[view,t.failed]);
- function start(e:React.PointerEvent<HTMLElement>,stop?:TabStop){
-  if(!view||view.isDestroyed||!view.editable||!geometry||!e.isPrimary||e.button!==0)return;e.preventDefault();e.stopPropagation();const pos=paragraphPosition(view.state),g=pos===null?null:caretGeometry(view,pos);if(!g)return;
-  const position=stop?.position??Math.max(0,Math.min(Math.floor(g.availableWidthTwips),Math.round((e.clientX-g.originClientX)*(g.direction==="rtl"?-1:1)/g.cssPixelsPerTwip)));
-  e.currentTarget.setPointerCapture(e.pointerId);drag.current={state:view.state,stop:stop||{position,alignment,leader:"none"},oldPosition:stop?.position??null,pointerId:e.pointerId,position,remove:false,capture:e.currentTarget};setPreview({position,oldPosition:stop?.position??null,stop:stop||{position,alignment,leader:"none"},remove:false});setError("");
- }
- function keyboard(e:React.KeyboardEvent<HTMLButtonElement>,stop:TabStop){
-  if(!view||view.isDestroyed||!view.editable||!geometry)return;let operations:TabOperation[]=[],nextPosition:number|null=null;
-  if(e.key==="Delete"||e.key==="Backspace")operations=[{type:"remove",position:stop.position}];
-  else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const direction=(e.key==="ArrowRight"?1:-1)*(geometry.direction==="rtl"?-1:1),position=Math.max(0,Math.min(Math.floor(geometry.availableWidthTwips),stop.position+direction*(e.shiftKey?144:20)));if(position===stop.position)return;nextPosition=position;operations=[{type:"remove",position:stop.position},{type:"upsert",stop:{...stop,position}}];}
-  else if(e.key==="Enter"){e.preventDefault();onOpenDialog();return;}else return;
-  e.preventDefault();e.stopPropagation();try{const tr=applyTabChanges(view.state,{operations});if(tr.docChanged)view.dispatch(tr);if(nextPosition!==null)requestAnimationFrame(()=>track.current?.querySelector<HTMLButtonElement>(`[data-tab-position="${nextPosition}"]`)?.focus({preventScroll:true}));setError("");}catch{setError(t.failed);}
- }
- const x=(position:number)=>geometry?geometry.originClientX-left+(geometry.direction==="rtl"?-1:1)*position*geometry.cssPixelsPerTwip:0;
- const stops=(snapshot?.stops||[]).filter(stop=>stop.alignment!=="clear");
- return <div className="border-b border-border bg-card" aria-label={t.ruler}>
-  <div className="flex items-center gap-2 px-2 py-1 text-xs"><label className="flex items-center gap-2"><span className="sr-only">{t.addType}</span><select aria-label={t.addType} value={alignment} onChange={e=>setAlignment(e.target.value as typeof alignment)} className="h-7 max-w-40 rounded border border-input bg-background px-1" disabled={!geometry||readOnly}>{(["left","center","right","decimal"]as const).map(key=><option value={key} key={key}>{symbols[key]} {labels[key]}</option>)}</select></label><button type="button" disabled={readOnly} onClick={onOpenDialog} className="rounded px-2 py-1 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">{t.openDialog}</button><span className="hidden truncate text-muted-foreground lg:block">{geometry?t.rulerHint:t.unavailable}</span>{snapshot?.mixed&&<span className="text-muted-foreground">{t.mixedValue}</span>}</div>
-  <div ref={track} data-tab-ruler-track className="relative h-8 touch-none overflow-hidden border-t border-border/50" onPointerDown={e=>{if(e.target===e.currentTarget)start(e);}} title={t.rulerHint}>
-   {geometry&&Array.from({length:Math.ceil(geometry.availableWidthTwips*2.54/1440)+1},(_,i)=>{const position=i*1440/2.54,px=x(position);return px>=0&&px<=trackWidth?<span aria-hidden="true" key={i} className="pointer-events-none absolute top-0 h-2 border-s border-border text-[9px] text-muted-foreground" style={{left:px}}><span className="relative top-2 px-1">{i}</span></span>:null;})}
-   {geometry&&stops.map(stop=>{const value=stop.alignment as keyof typeof symbols,hidden=preview?.oldPosition===stop.position;return <button type="button" key={`${stop.position}-${stop.alignment}`} data-tab-position={stop.position} disabled={readOnly} aria-label={`${labels[value]} ${(stop.position*2.54/1440).toFixed(2)} cm`} title={`${labels[value]} ${(stop.position*2.54/1440).toFixed(2)} cm`} className="absolute top-0 z-10 flex h-8 w-6 -translate-x-1/2 touch-none items-center justify-center text-lg font-bold text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" style={{left:x(stop.position),visibility:hidden?"hidden":"visible"}} onPointerDown={e=>start(e,stop)} onKeyDown={e=>keyboard(e,stop)} onDoubleClick={onOpenDialog}>{symbols[value]}</button>;})}
-   {geometry&&preview&&<span aria-hidden="true" className="pointer-events-none absolute top-0 z-20 flex h-8 w-6 -translate-x-1/2 items-center justify-center text-lg font-bold text-primary" style={{left:x(preview.position),opacity:preview.remove?.35:1}}>{symbols[preview.stop.alignment as keyof typeof symbols]}</span>}
-  </div>
-  {error&&<p role="alert" className="px-2 text-xs text-destructive">{error}</p>}
- </div>;
+
+type Geometry = NonNullable<ReturnType<typeof tabContentGeometry>>;
+type Axis = { start: number; length: number; before: number; after: number };
+type Indents = RulerIndents;
+type Indent = RulerIndent;
+type Reading = {
+  geometry: Geometry | null; indents: Indents | null; paper: Axis; left: number; width: number;
+  scale: number; viewportHeight: number; sheets: { axis: Axis; left: number; index: number }[];
+};
+type TabAlign = Exclude<TabStop["alignment"], "clear">;
+type Marker = { type: "tab"; stop: TabStop; oldPosition: number | null }
+  | { type: "indent"; key: Indent; original: number; indents: Indents };
+type Drag = {
+  state: EditorState; marker: Marker; pointerId: number; offset: number;
+  value: number; remove: boolean; capture: HTMLElement;
+};
+const symbols: Record<TabAlign, string> = { left: "└", center: "┴", right: "┘", decimal: "⊥" };
+const rulerLabels = {
+  en: ["Vertical ruler", "Left indent", "Right indent", "First line indent", "cm"],
+  tr: ["Dikey cetvel", "Sol girinti", "Sağ girinti", "İlk satır girintisi", "cm"],
+  fr: ["Règle verticale", "Retrait à gauche", "Retrait à droite", "Retrait de première ligne", "cm"],
+  zh: ["垂直标尺", "左缩进", "右缩进", "首行缩进", "厘米"],
+  ar: ["المسطرة العمودية", "المسافة البادئة اليسرى", "المسافة البادئة اليمنى", "المسافة البادئة للسطر الأول", "سم"],
+};
+
+function paragraphPosition(state: EditorState): number | null {
+  const { $head } = state.selection;
+  for (let depth = $head.depth; depth > 0; depth--)
+    if (["paragraph", "heading"].includes($head.node(depth).type.name)) return $head.before(depth);
+  return null;
+}
+
+function caretGeometry(view: EditorView, paragraphPos: number): Geometry | null {
+  return columnContentGeometryAtPos(view, view.state.selection.head) ?? tabContentGeometry(view, paragraphPos);
+}
+
+function rulerReading(view: EditorView, track: HTMLElement, shell: HTMLElement): Reading | null {
+  const viewport = pageViewport(view);
+  if (!viewport) return null;
+  const { rect, scale, pages } = viewport;
+  const trackRect = track.getBoundingClientRect(), shellRect = shell.getBoundingClientRect();
+  const top = shellRect.top + shell.clientTop;
+  const position = view.state.selection.head;
+  const sections = pages.length ? [] : documentSections(view.state.doc);
+  const fallback = sections.find(item => position >= item.from && position < item.to) ?? sections.at(-1);
+  const physicalPages = pages.length ? pages : fallback ? [{ top: 0, geometry: fallback.geometry }] : [];
+  let active = physicalPages[0];
+  if (!active) return null;
+  const caretY = physicalPages.length > 1 ? (view.coordsAtPos(position).top - rect.top) / scale : 0;
+  for (const page of physicalPages) {
+    if (page.top > caretY + 1) break;
+    active = page;
+  }
+  const sheetGeometry = active.geometry;
+  const length = sheetGeometry.width * scale / 15;
+  const paper = {
+    start: rect.left + (rect.width - length) / 2 - trackRect.left,
+    length, before: sheetGeometry.margins.left * scale / 15, after: sheetGeometry.margins.right * scale / 15,
+  };
+  const sheets: Reading["sheets"] = [];
+  for (const [index, page] of physicalPages.entries()) {
+    const { width, height, margins } = page.geometry;
+    const axis = {
+      start: rect.top + page.top * scale - top,
+      length: height * scale / 15, before: margins.top * scale / 15, after: margins.bottom * scale / 15,
+    };
+    if (axis.start > shell.clientHeight) break;
+    const left = rect.left + (rect.width - width * scale / 15) / 2 - shellRect.left;
+    if (left >= 28 && left <= shell.clientWidth + 26 && axis.start + axis.length >= 0) sheets.push({ axis, left, index });
+  }
+  const pos = paragraphPosition(view.state);
+  const geometry = pos === null ? null : caretGeometry(view, pos);
+  const paragraph = pos === null ? null : view.state.doc.nodeAt(pos);
+  const format = paragraph ? effectiveParagraph(paragraph) : null;
+  const indents = format && { left: format.left ?? 0, right: format.right ?? 0, firstLine: format.firstLine ?? 0 };
+  return { geometry, indents, paper, left: trackRect.left, width: shell.clientWidth, scale, viewportHeight: shell.clientHeight, sheets };
+}
+
+function RulerScale({ axis, pixelsPerCm, origin = axis.start + axis.before, reverse = false, vertical = false }:
+  { axis: Axis; pixelsPerCm: number; origin?: number; reverse?: boolean; vertical?: boolean }) {
+  return <div aria-hidden="true" className={`edtr-ruler-scale${vertical ? " edtr-ruler-scale-vertical" : ""}`}
+    style={vertical ? { top: axis.start, height: axis.length } : { left: axis.start, width: axis.length }}>
+    <div className="edtr-ruler-content" style={vertical ? { top: axis.before, bottom: axis.after } : { left: axis.before, right: axis.after }} />
+    {rulerTicks(axis.length, pixelsPerCm, origin - axis.start, reverse).map(({ value, position, size, label }) => (
+      <span className="edtr-ruler-tick" key={value} style={vertical ? { top: position, width: size } : { left: position, height: size }}>
+        {label && <span>{Math.abs(value)}</span>}
+      </span>
+    ))}
+  </div>;
+}
+
+export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog }:
+  { view: EditorView | null; tick: number; zoom: number; shellRef: RefObject<HTMLDivElement | null>; onOpenDialog: () => void }) {
+  const { locale } = useLocale();
+  const t = tabLabels(locale);
+  const [vertical, leftIndent, rightIndent, firstLine, unit] = rulerLabels[locale];
+  const indentLabels = { left: leftIndent, right: rightIndent, firstLine };
+  const track = useRef<HTMLDivElement>(null), drag = useRef<Drag | null>(null);
+  const measureRef = useRef<(() => void) | null>(null);
+  const [reading, setReading] = useState<Reading | null>(null);
+  const [preview, setPreview] = useState<{ marker: Marker; value: number; remove: boolean } | null>(null);
+  const [alignment, setAlignment] = useState<TabAlign>("left");
+  const [error, setError] = useState("");
+  const readOnly = !view || view.isDestroyed || !view.editable;
+  const state = view && !view.isDestroyed ? view.state : null;
+  const snapshot = useMemo(() => state ? readTabStops(state) : null, [state]);
+  const geometry = reading?.geometry, indents = reading?.indents;
+  const labels = { left: t.left, center: t.center, right: t.right, decimal: t.decimal };
+
+  function dismissDrag() {
+    const current = drag.current;
+    drag.current = null;
+    if (current?.capture.hasPointerCapture(current.pointerId)) current.capture.releasePointerCapture(current.pointerId);
+    setPreview(null);
+  }
+
+  useEffect(() => {
+    if (!view) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (view.isDestroyed || !track.current || !shellRef.current) return;
+        const current = drag.current;
+        if (current && (!view.editable || view.state.doc !== current.state.doc || !view.state.selection.eq(current.state.selection))) dismissDrag();
+        setReading(rulerReading(view, track.current, shellRef.current));
+      });
+    };
+    measureRef.current = measure;
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    view.dom.addEventListener(COLUMN_FLOW_READY_EVENT, measure);
+    view.dom.addEventListener(PAGE_GEOMETRY_READY_EVENT, measure);
+    const observer = new ResizeObserver(measure);
+    if (track.current) observer.observe(track.current);
+    if (shellRef.current) observer.observe(shellRef.current);
+    observer.observe(view.dom);
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => {
+      measureRef.current = null;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+      view.dom.removeEventListener(COLUMN_FLOW_READY_EVENT, measure);
+      view.dom.removeEventListener(PAGE_GEOMETRY_READY_EVENT, measure);
+      observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", measure);
+    };
+  }, [view, shellRef]);
+
+  useEffect(() => { measureRef.current?.(); }, [tick, zoom]);
+
+  useEffect(() => {
+    if (!view) return;
+    const update = (e: PointerEvent) => {
+      const current = drag.current;
+      if (!current || current.pointerId !== e.pointerId) return;
+      if (view.isDestroyed || !view.editable || view.state.doc !== current.state.doc || !view.state.selection.eq(current.state.selection)) { dismissDrag(); return; }
+      const pos = paragraphPosition(current.state), g = pos === null ? null : caretGeometry(view, pos), rect = track.current?.getBoundingClientRect();
+      if (!g || !rect) { dismissDrag(); return; }
+      const x = e.clientX - current.offset;
+      current.value = current.marker.type === "indent" ? Math.abs(x - indentPosition(g, current.marker.indents, current.marker.key)) < 1
+        ? current.marker.original : indentFromPosition(g, current.marker.indents, current.marker.key, x)
+        : Math.max(0, Math.min(Math.floor(g.availableWidthTwips), Math.round((x - g.originClientX) * (g.direction === "rtl" ? -1 : 1) / g.cssPixelsPerTwip)));
+      current.remove = current.marker.type === "tab" && (e.clientY < rect.top - 18 || e.clientY > rect.bottom + 18);
+      setPreview({ marker: current.marker, value: current.value, remove: current.remove });
+      e.preventDefault();
+    };
+    const up = (e: PointerEvent) => {
+      const current = drag.current;
+      if (!current || current.pointerId !== e.pointerId) return;
+      update(e);
+      if (!drag.current) return;
+      dismissDrag();
+      const { marker, value, remove, state } = current;
+      try {
+        if (marker.type === "indent") {
+          if (value === marker.original) return;
+          const tr = formatParagraphs(state, { [marker.key]: value });
+          if (tr.docChanged) view.dispatch(tr);
+        } else {
+          const operations: TabOperation[] = [];
+          if (marker.oldPosition !== null && (remove || value !== marker.oldPosition)) operations.push({ type: "remove", position: marker.oldPosition });
+          if (!remove && (marker.oldPosition === null || value !== marker.oldPosition)) operations.push({ type: "upsert", stop: { ...marker.stop, position: value } });
+          if (!operations.length) return;
+          const tr = applyTabChanges(state, { operations });
+          if (tr.docChanged) view.dispatch(tr);
+        }
+        view.focus();
+        setError("");
+      } catch { setError(t.failed); }
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && drag.current) { e.preventDefault(); e.stopPropagation(); dismissDrag(); }
+    };
+    const pointerCancel = (e: PointerEvent) => { if (drag.current?.pointerId === e.pointerId) dismissDrag(); };
+    window.addEventListener("pointermove", update, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", pointerCancel);
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("blur", dismissDrag);
+    return () => {
+      dismissDrag();
+      window.removeEventListener("pointermove", update);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", pointerCancel);
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("blur", dismissDrag);
+    };
+  }, [view, t.failed]);
+
+  function start(e: ReactPointerEvent<HTMLElement>, marker?: Marker) {
+    if (!view || view.isDestroyed || !view.editable || !e.isPrimary || e.button !== 0) return;
+    const pos = paragraphPosition(view.state), g = pos === null ? null : caretGeometry(view, pos);
+    if (!g) return;
+    const sign = g.direction === "rtl" ? -1 : 1;
+    const tabPosition = (e.clientX - g.originClientX) * sign / g.cssPixelsPerTwip;
+    if (!marker && (tabPosition < 0 || tabPosition > g.availableWidthTwips)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const value = marker?.type === "indent" ? marker.original : marker?.oldPosition ?? Math.round(tabPosition);
+    const origin = marker?.type === "indent" ? indentPosition(g, marker.indents, marker.key)
+      : marker ? g.originClientX + value * g.cssPixelsPerTwip * sign : e.clientX;
+    const picked: Marker = marker ?? { type: "tab", oldPosition: null, stop: { position: value, alignment, leader: "none" } };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { state: view.state, marker: picked, pointerId: e.pointerId, offset: e.clientX - origin, value, remove: false, capture: e.currentTarget };
+    setPreview({ marker: picked, value, remove: false });
+    setError("");
+  }
+
+  function tabKey(e: ReactKeyboardEvent<HTMLButtonElement>, stop: TabStop) {
+    if (!view || view.isDestroyed || !view.editable || !geometry) return;
+    let operations: TabOperation[] = [], nextPosition: number | null = null;
+    if (e.key === "Delete" || e.key === "Backspace") operations = [{ type: "remove", position: stop.position }];
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const direction = (e.key === "ArrowRight" ? 1 : -1) * (geometry.direction === "rtl" ? -1 : 1);
+      const position = Math.max(0, Math.min(Math.floor(geometry.availableWidthTwips), stop.position + direction * (e.shiftKey ? 144 : 20)));
+      if (position === stop.position) return;
+      nextPosition = position;
+      operations = [{ type: "remove", position: stop.position }, { type: "upsert", stop: { ...stop, position } }];
+    } else if (e.key === "Enter") { e.preventDefault(); onOpenDialog(); return; }
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      const tr = applyTabChanges(view.state, { operations });
+      if (tr.docChanged) view.dispatch(tr);
+      if (nextPosition !== null) requestAnimationFrame(() => track.current?.querySelector<HTMLButtonElement>(`[data-tab-position="${nextPosition}"]`)?.focus({ preventScroll: true }));
+      setError("");
+    } catch { setError(t.failed); }
+  }
+
+  function indentKey(e: ReactKeyboardEvent<HTMLButtonElement>, key: Indent) {
+    if (!view || readOnly || !geometry || !indents || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const current = indentPosition(geometry, indents, key);
+    const delta = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 144 : 20) * geometry.cssPixelsPerTwip;
+    const value = indentFromPosition(geometry, indents, key, current + delta);
+    if (value === indents[key]) return;
+    const tr = formatParagraphs(view.state, { [key]: value });
+    if (tr.docChanged) view.dispatch(tr);
+  }
+
+  const x = (position: number) => geometry && reading
+    ? geometry.originClientX - reading.left + (geometry.direction === "rtl" ? -1 : 1) * position * geometry.cssPixelsPerTwip : 0;
+  const cm = (value: number) => `${(value / TWIPS_PER_CM).toLocaleString(locale, { maximumFractionDigits: 2 })} ${unit}`;
+  const stops = snapshot?.stops?.filter(stop => stop.alignment !== "clear") ?? [];
+  const pixelsPerCm = (reading?.scale ?? 1) * TWIPS_PER_CM / 15;
+  return <div className="edtr-ruler" aria-label={t.ruler}>
+    <div ref={track} dir="ltr" data-tab-ruler-track className="edtr-ruler-track"
+      style={reading ? { width: reading.width } : undefined}
+      onPointerDown={e => { if (e.target === e.currentTarget) start(e); }}
+      title={geometry ? t.rulerHint : t.unavailable}>
+      {reading && <RulerScale axis={reading.paper} pixelsPerCm={pixelsPerCm}
+        origin={geometry ? x(0) : undefined} reverse={geometry?.direction === "rtl"} />}
+      {geometry && stops.map(stop => {
+        const value = stop.alignment as TabAlign;
+        const title = `${labels[value]} ${cm(stop.position)}`;
+        const hidden = preview?.marker.type === "tab" && preview.marker.oldPosition === stop.position;
+        return <button type="button" className="edtr-ruler-tab" key={`${stop.position}-${stop.alignment}`}
+          data-tab-position={stop.position} disabled={readOnly} aria-label={title} title={title}
+          style={{ left: x(stop.position), opacity: hidden ? 0 : undefined }}
+          onPointerDown={e => start(e, { type: "tab", stop, oldPosition: stop.position })}
+          onKeyDown={e => tabKey(e, stop)} onDoubleClick={onOpenDialog}>{symbols[value]}</button>;
+      })}
+      {geometry && preview?.marker.type === "tab" && <span aria-hidden="true" className="edtr-ruler-tab edtr-ruler-preview"
+        style={{ left: x(preview.value), opacity: preview.remove ? .35 : 1 }}>{symbols[preview.marker.stop.alignment as TabAlign]}</span>}
+      {reading && geometry && indents && (["left", "right", "firstLine"] as const).map(key => {
+        const active = preview?.marker.type === "indent" && preview.marker.key === key;
+        const indentX = active
+          ? indentPosition(geometry, indents, key) + (preview.value - indents[key]) * geometry.cssPixelsPerTwip *
+            (key === "left" ? 1 : key === "right" ? -1 : geometry.direction === "rtl" ? -1 : 1)
+          : indentPosition(geometry, indents, key);
+        const title = `${indentLabels[key]} ${cm(active ? preview.value : indents[key])}`;
+        return <button type="button" key={key} className={`edtr-ruler-indent${active ? " edtr-ruler-indent-active" : ""}`}
+          data-ruler-indent={key} disabled={readOnly} aria-label={title} title={title} style={{ left: indentX - reading.left }}
+          onPointerDown={e => start(e, { type: "indent", key, original: indents[key], indents })}
+          onKeyDown={e => indentKey(e, key)}><span aria-hidden="true" /></button>;
+      })}
+    </div>
+    <div className="edtr-ruler-tools" dir="ltr" style={{ left: Math.max(4, (reading?.paper.start ?? 0) - 53) }}>
+      <label className="edtr-ruler-tool" title={`${t.addType} · ${labels[alignment]}`}>
+        <span aria-hidden="true">{symbols[alignment]}</span>
+        <select aria-label={t.addType} value={alignment} disabled={!geometry || readOnly}
+          onChange={e => setAlignment(e.target.value as TabAlign)}>
+          {(["left", "center", "right", "decimal"] as const).map(key => <option key={key} value={key}>{symbols[key]} {labels[key]}</option>)}
+        </select>
+      </label>
+      <button type="button" className="edtr-ruler-tool" disabled={readOnly} onClick={onOpenDialog}
+        aria-label={t.openDialog} title={t.openDialog}>…</button>
+      {snapshot?.mixed && <span className="sr-only">{t.mixedValue}</span>}
+    </div>
+    {reading && !!reading.sheets.length && <div className="edtr-vertical-rulers" aria-label={vertical} style={{ height: reading.viewportHeight }}>
+      {reading.sheets.map(({ axis, left, index }) => <div key={index} className="edtr-vertical-ruler" style={{ left: left - 26 }} data-vertical-ruler={index}>
+        <RulerScale axis={axis} pixelsPerCm={pixelsPerCm} vertical />
+      </div>)}
+    </div>}
+    {error && <p role="alert" className="absolute left-2 top-full z-10 rounded bg-background px-2 py-1 text-xs text-destructive shadow">{error}</p>}
+  </div>;
 }

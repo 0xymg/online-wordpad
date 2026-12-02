@@ -87,6 +87,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_DOCUMENT_FONT_CSS } from "@/lib/document-font";
 import { authClient, useSession } from "@/lib/auth-client";
 import { fixedImageWidth, imagePageAtPoint, imagePageContext, placePageImages } from "@/lib/page-image-position";
+import { centerImageOnSheet } from "@/lib/ruler-geometry";
 import { imageAnchorOnPage } from "@/lib/image-page-drag";
 import { imageVisualElement, applyImageLayout, syncImageSelectionFrame } from "@/lib/image-layout";
 import { prepareImageFile, insertWidth } from "@/lib/image-util";
@@ -540,7 +541,7 @@ class ImageNodeView {
     if (!event.isPrimary || event.button !== 0 || (event.target as HTMLElement).closest(".pm-image-handle")) return;
     const pos = this.getPos();
     const host = this.view.dom.parentElement;
-    if (pos === undefined || !host || this.view.isDestroyed) return;
+    if (pos === undefined || !host || this.view.isDestroyed || !this.view.editable) return;
     event.preventDefault();
     this.cancelDrag?.();
     this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
@@ -571,10 +572,11 @@ class ImageNodeView {
     let target: ReturnType<typeof imagePageAtPoint> = null;
     let scrollFrame = 0;
     let preview: HTMLElement | null = null;
+    let guides: HTMLElement | null = null;
     let moved = false;
     let finished = false;
     const blockClick = (click: MouseEvent) => { click.preventDefault(); click.stopImmediatePropagation(); };
-    const valid = () => !this.view.isDestroyed && this.view.state.doc === originalDoc && this.dom.isConnected;
+    const valid = () => !this.view.isDestroyed && this.view.editable && this.view.state.doc === originalDoc && this.dom.isConnected;
     const cleanup = () => {
       if (finished) return;
       finished = true;
@@ -586,6 +588,7 @@ class ImageNodeView {
       window.removeEventListener("blur", cancel);
       cancelAnimationFrame(scrollFrame);
       preview?.remove();
+      guides?.remove();
       this.dom.classList.remove("pm-image-dragging");
       document.documentElement.classList.remove("pm-image-drag-active");
       this.cancelDrag = undefined;
@@ -606,11 +609,40 @@ class ImageNodeView {
       }
       return boundaries;
     };
+    const paintGuides = (destination: NonNullable<typeof target>, centerX: boolean, centerY: boolean) => {
+      if (!centerX && !centerY) { guides?.remove(); guides = null; return; }
+      if (!guides) {
+        guides = document.createElement("div");
+        guides.className = "pm-image-alignment-guides";
+        guides.setAttribute("aria-hidden", "true");
+        for (const axis of ["x", "y"]) {
+          const line = document.createElement("span");
+          line.dataset.imageCenterGuide = axis;
+          guides.appendChild(line);
+        }
+        document.body.appendChild(guides);
+      }
+      const { rect, scale, page, left, width, height } = destination;
+      const pageLeft = rect.left + left * scale, pageTop = rect.top + page.top * scale;
+      const viewport = shell?.getBoundingClientRect();
+      const clipX = (viewport?.left ?? 0) + (shell?.clientLeft ?? 0);
+      const clipY = (viewport?.top ?? 0) + (shell?.clientTop ?? 0);
+      const clipRight = clipX + (shell?.clientWidth ?? window.innerWidth);
+      const clipBottom = clipY + (shell?.clientHeight ?? window.innerHeight);
+      guides.style.left = `${pageLeft}px`;
+      guides.style.top = `${pageTop}px`;
+      guides.style.width = `${width * scale}px`;
+      guides.style.height = `${height * scale}px`;
+      guides.style.clipPath = `inset(${Math.max(0, clipY - pageTop)}px ${Math.max(0, pageLeft + width * scale - clipRight)}px ${Math.max(0, pageTop + height * scale - clipBottom)}px ${Math.max(0, clipX - pageLeft)}px)`;
+      (guides.children[0] as HTMLElement).hidden = !centerX;
+      (guides.children[1] as HTMLElement).hidden = !centerY;
+    };
     const paint = () => {
       if (!valid()) { cleanup(); return; }
       target = imagePageAtPoint(this.view, clientX, clientY);
       if (!preview) return;
       if (!target) {
+        guides?.remove(); guides = null;
         preview.style.opacity = "0.4";
         preview.style.left = `${clientX - grabX * scale}px`;
         preview.style.top = `${clientY - grabY * scale}px`;
@@ -618,9 +650,14 @@ class ImageNodeView {
       }
       const targetWidth = fixedImageWidth({ ...this.node.attrs, width: `${width}px` }, target.page.geometry);
       const targetHeight = height * targetWidth / width;
-      x = Math.max(0, Math.min(Math.max(0, target.width - targetWidth), (clientX - target.rect.left) / target.scale - target.left - grabX));
-      y = Math.max(0, Math.min(Math.max(0, target.height - targetHeight), (clientY - target.rect.top) / target.scale - target.page.top - grabY));
       const allowed = preservedBoundaries(target) !== null;
+      const next = centerImageOnSheet(
+        (clientX - target.rect.left) / target.scale - target.left - grabX,
+        (clientY - target.rect.top) / target.scale - target.page.top - grabY,
+        targetWidth, targetHeight, target.width, target.height, target.scale, allowed,
+      );
+      ({ x, y } = next);
+      paintGuides(target, next.snapX, next.snapY);
       preview.style.opacity = allowed ? "1" : "0.4";
       preview.style.outline = allowed ? "" : "2px solid #dc2626";
       preview.style.width = `${targetWidth * target.scale}px`;
@@ -1150,7 +1187,7 @@ export default function Editor({
   const [paperBgColor, setPaperBgColor] = useState(DEFAULT_EDITOR_BG);
   const [docTitle, setDocTitle] = useState("Untitled document");
   const [showToolbar, setShowToolbar] = useState(true);
-  const [showRuler, setShowRuler] = useState(false);
+  const [showRuler, setShowRuler] = useState(true);
   const [showSectionMarkers, setShowSectionMarkers] = useState(true);
   const [isDark, setIsDark] = useState(false);
   const [files, setFiles] = useState<FileItem[]>([]);
@@ -3592,7 +3629,6 @@ export default function Editor({
           compact={chromeCollapsed}
         />
       )}
-      {showRuler && !focusMode && <Suspense fallback={null}><TabRuler view={viewRef.current} tick={tick} onOpenDialog={showTabs} /></Suspense>}
       {bibliographyLayoutError && <div role="alert" data-bibliography-layout-alert className="border-b bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{({tr:"Kaynakça güncellenemedi",fr:"Impossible de mettre à jour la bibliographie",zh:"无法更新参考文献",ar:"تعذر تحديث المراجع"} as Record<string,string>)[locale] || "Bibliography could not update"}: {bibliographyLayoutError}</div>}
       {noteLayoutError && <div role="alert" data-note-layout-alert className="flex items-center gap-2 border-b border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"><Warning size={16} className="shrink-0" /><span>{noteLabels(locale).layoutError}</span></div>}
       {referenceLayoutError && <div role="alert" data-reference-layout-alert className="flex items-center gap-2 border-b border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"><Warning size={16} className="shrink-0" /><span>{referenceLabels(locale).layoutError}</span></div>}
@@ -3602,6 +3638,12 @@ export default function Editor({
         <button type="button" onClick={showSectionLayout} className="shrink-0 underline underline-offset-2">{sectionLabels(locale).title}</button>
       </div>}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      {showRuler && !focusMode && (
+        <Suspense fallback={<div className="edtr-ruler" aria-hidden="true" />}>
+          <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} />
+        </Suspense>
+      )}
       <div
         ref={editorShellRef}
         className="editor-shell relative min-h-0 min-w-0"
@@ -3646,6 +3688,7 @@ export default function Editor({
             />
           </div>
         </TableContextMenu>
+      </div>
       </div>
       {imageLayersState && <Suspense fallback={null}><ImageLayersPanel viewRef={viewRef} state={imageLayersState} onClose={closeImageLayers} /></Suspense>}
       </div>

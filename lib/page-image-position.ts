@@ -6,14 +6,22 @@ import { imageCoordinate, imagePosition, imageWidth, imageVisualElement, syncIma
 
 export type ImagePage = { top: number; geometry: PageGeometry };
 const measuredPages = new WeakMap<EditorView, readonly ImagePage[]>();
+export const PAGE_GEOMETRY_READY_EVENT = "edtr-page-geometry-ready";
+
+/** Physical sheets inside the zoomed, maximum-width page host. */
+export function pageViewport(view: EditorView) {
+  const host = view.dom.parentElement;
+  if (!host) return null;
+  const rect = host.getBoundingClientRect();
+  const scale = view.dom.getBoundingClientRect().width / Number.parseFloat(getComputedStyle(view.dom).width) || 1;
+  return { rect, scale, pages: measuredPages.get(view) ?? [] };
+}
 
 /** Hit-test only real, measured sheets; gaps and the area outside are invalid. */
 export function imagePageAtPoint(view: EditorView, clientX: number, clientY: number) {
-  const host = view.dom.parentElement;
-  const pages = measuredPages.get(view);
-  if (!host || !pages) return null;
-  const rect = host.getBoundingClientRect();
-  const scale = view.dom.getBoundingClientRect().width / Number.parseFloat(getComputedStyle(view.dom).width) || 1;
+  const viewport = pageViewport(view);
+  if (!viewport) return null;
+  const { rect, scale, pages } = viewport;
   const hostX = (clientX - rect.left) / scale, hostY = (clientY - rect.top) / scale;
   for (const [index, page] of pages.entries()) {
     const width = page.geometry.width / 15, height = page.geometry.height / 15;
@@ -38,15 +46,13 @@ export function fixedImageAlignedX(attrs: Record<string, unknown>, geometry: Pag
 }
 
 function context(view: EditorView, pos: number) {
-  const anchor = view.nodeDOM(pos) as HTMLElement | null, host = view.dom.parentElement;
-  if (!anchor || !host) return null;
-  const hostRect = host.getBoundingClientRect(), rootRect = view.dom.getBoundingClientRect();
-  const scale = rootRect.width / Number.parseFloat(getComputedStyle(view.dom).width) || 1;
+  const anchor = view.nodeDOM(pos) as HTMLElement | null, viewport = pageViewport(view);
+  if (!anchor || !viewport) return null;
+  const { rect: hostRect, scale, pages } = viewport;
   const anchorRect = anchor.getBoundingClientRect();
   const anchorY = (anchorRect.top - hostRect.top) / scale;
-  const pages = measuredPages.get(view);
-  let page = pages?.[0];
-  if (pages) for (const candidate of pages) {
+  let page = pages[0];
+  for (const candidate of pages) {
     if (candidate.top <= anchorY + 0.5) page = candidate;
     else break;
   }
@@ -110,4 +116,5 @@ export function placePageImages(view: EditorView, pages?: readonly ImagePage[]) 
   view.state.doc.descendants((node, pos) => {
     if ((node.type.name === "image" || node.type.name === "text_box") && imagePosition(node.attrs.position) === "page") placeImage(view, node, pos);
   });
+  if (pages) view.dom.dispatchEvent(new Event(PAGE_GEOMETRY_READY_EVENT));
 }

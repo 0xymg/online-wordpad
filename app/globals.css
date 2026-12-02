@@ -242,6 +242,75 @@ body {
   overflow-anchor: none;
 }
 
+/* Rulers sit outside the editor's scrolling content and share its viewport. */
+.edtr-ruler {
+  position: relative;
+  z-index: 12;
+  flex: none;
+  height: 29px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.edtr-ruler-track {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.edtr-ruler-scale {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.edtr-ruler-content { position: absolute; inset-block: 0; background: var(--card); }
+.edtr-ruler-tick {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 62%, transparent);
+}
+.edtr-ruler-tick > span {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  translate: -50% 0;
+  font: 9px/10px var(--font-geist-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.edtr-ruler-tab, .edtr-ruler-indent {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  translate: -50% 0;
+  color: var(--foreground);
+  touch-action: none;
+  cursor: ew-resize;
+}
+.edtr-ruler-tab { bottom: 0; z-index: 1; width: 16px; height: 15px; font-size: 15px; font-weight: 700; line-height: 1; }
+.edtr-ruler-preview { pointer-events: none; color: var(--primary); }
+.edtr-ruler-indent { bottom: 0; z-index: 2; width: 14px; height: 10px; }
+.edtr-ruler-indent > span { width: 10px; height: 7px; background: currentColor; clip-path: polygon(50% 0, 100% 70%, 100% 100%, 0 100%, 0 70%); }
+.edtr-ruler-indent[data-ruler-indent="firstLine"] { top: 0; bottom: auto; }
+.edtr-ruler-indent[data-ruler-indent="firstLine"] > span { rotate: 180deg; }
+.edtr-ruler-indent-active, .edtr-ruler-indent:hover { color: var(--primary); }
+.edtr-ruler-tools { position: absolute; top: 2px; display: flex; gap: 2px; padding: 1px; border-radius: 4px; background: var(--card); }
+.edtr-ruler-tool { position: relative; display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid var(--border); border-radius: 3px; font-size: 14px; line-height: 1; }
+.edtr-ruler-tool select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.edtr-ruler-tool:hover, .edtr-ruler-tab:hover { background: var(--muted); }
+.edtr-ruler-tool:focus-within, .edtr-ruler button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.edtr-ruler button:disabled, .edtr-ruler-tool:has(select:disabled) { opacity: .5; cursor: default; }
+.edtr-vertical-rulers { position: absolute; inset: 100% 0 auto; overflow: hidden; pointer-events: none; }
+.edtr-vertical-ruler { position: absolute; inset-block: 0; width: 22px; }
+.edtr-ruler-scale-vertical { right: 0; left: 0; }
+.edtr-ruler-scale-vertical .edtr-ruler-content { inset-inline: 0; }
+.edtr-ruler-scale-vertical .edtr-ruler-tick { right: 0; bottom: auto; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 62%, transparent); }
+.edtr-ruler-scale-vertical .edtr-ruler-tick > span { top: 0; right: 8px; bottom: auto; left: auto; translate: 0 -50%; }
+@media print { .edtr-ruler, .pm-image-alignment-guides { display: none; } }
+
 /* ── A4 beyaz sayfa ── */
 .pm-page {
   --page-margin: 1cm;
@@ -704,6 +773,22 @@ body {
 .pm-image-frame > img { cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
 .pm-image-dragging > .pm-image-frame { opacity: 0.3; }
 .pm-image-drag-preview { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.pm-image-alignment-guides {
+  position: fixed;
+  z-index: 1001;
+  pointer-events: none;
+  color: #008154;
+}
+.dark .pm-image-alignment-guides { color: #49e1a5; }
+.pm-image-alignment-guides span { position: absolute; }
+.pm-image-alignment-guides [data-image-center-guide="x"] {
+  inset: 0 auto 0 50%;
+  border-left: 1px dashed;
+}
+.pm-image-alignment-guides [data-image-center-guide="y"] {
+  inset: 50% 0 auto 0;
+  border-top: 1px dashed;
+}
 .pm-image-drag-active .pm-page,
 .pm-image-drag-active .pm-page * { cursor: grabbing !important; }
 .pm-image-drag-active [data-image-toolbar] { visibility: hidden; pointer-events: none; }
