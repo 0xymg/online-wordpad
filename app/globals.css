@@ -243,18 +243,37 @@ body {
 }
 
 /* Rulers sit outside the editor's scrolling content and share its viewport. */
+.edtr-editor-workspace { --edtr-ruler-gutter: 24px; }
+.edtr-editor-workspace[data-rulers-visible="true"] > .editor-shell {
+  margin-left: var(--edtr-ruler-gutter);
+  padding-block: 0;
+}
+.edtr-editor-workspace[data-rulers-visible="true"] .edtr-editor-loading { padding-top: 0; }
 .edtr-ruler {
   position: relative;
   z-index: 12;
   flex: none;
-  height: 29px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
+  height: 26px;
+  background: var(--muted);
 }
+.edtr-ruler-corner {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  place-items: center;
+  width: var(--edtr-ruler-gutter);
+  border-right: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 16px;
+  line-height: 1;
+}
+.edtr-ruler-corner:hover { color: var(--foreground); background: var(--accent); }
 .edtr-ruler-track {
   position: relative;
   height: 100%;
+  margin-left: var(--edtr-ruler-gutter);
   overflow: hidden;
+  box-shadow: inset 0 -1px var(--border);
   touch-action: none;
   user-select: none;
 }
@@ -297,14 +316,22 @@ body {
 .edtr-ruler-indent[data-ruler-indent="firstLine"] { top: 0; bottom: auto; }
 .edtr-ruler-indent[data-ruler-indent="firstLine"] > span { rotate: 180deg; }
 .edtr-ruler-indent-active, .edtr-ruler-indent:hover { color: var(--primary); }
-.edtr-ruler-tools { position: absolute; top: 2px; display: flex; gap: 2px; padding: 1px; border-radius: 4px; background: var(--card); }
+.edtr-ruler-tools { position: absolute; top: 1px; display: flex; gap: 2px; padding: 1px; border-radius: 4px; background: var(--muted); }
 .edtr-ruler-tool { position: relative; display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid var(--border); border-radius: 3px; font-size: 14px; line-height: 1; }
 .edtr-ruler-tool select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .edtr-ruler-tool:hover, .edtr-ruler-tab:hover { background: var(--muted); }
 .edtr-ruler-tool:focus-within, .edtr-ruler button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .edtr-ruler button:disabled, .edtr-ruler-tool:has(select:disabled) { opacity: .5; cursor: default; }
-.edtr-vertical-rulers { position: absolute; inset: 100% 0 auto; overflow: hidden; pointer-events: none; }
-.edtr-vertical-ruler { position: absolute; inset-block: 0; width: 22px; }
+.edtr-vertical-rulers {
+  position: absolute;
+  inset: 100% auto auto 0;
+  width: var(--edtr-ruler-gutter);
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  background: var(--muted);
+  pointer-events: none;
+}
+.edtr-vertical-ruler { position: absolute; inset: 0; }
 .edtr-ruler-scale-vertical { right: 0; left: 0; }
 .edtr-ruler-scale-vertical .edtr-ruler-content { inset-inline: 0; }
 .edtr-ruler-scale-vertical .edtr-ruler-tick { right: 0; bottom: auto; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 62%, transparent); }

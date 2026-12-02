@@ -578,7 +578,7 @@ function MenuBar({
             {t.image.layersTitle}
           </MenubarCheckboxItem>
           <MenubarCheckboxItem checked={showSectionMarkers} onClick={onToggleSectionMarkers}>{sectionLabels(locale).showBoundaries}</MenubarCheckboxItem>
-          <MenubarCheckboxItem checked={showRuler} onClick={onToggleRuler}>
+          <MenubarCheckboxItem checked={showRuler} onCheckedChange={onToggleRuler}>
             {t.view.ruler}
           </MenubarCheckboxItem>
           <MenubarSeparator />

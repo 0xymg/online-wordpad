@@ -21,7 +21,7 @@ type Indents = RulerIndents;
 type Indent = RulerIndent;
 type Reading = {
   geometry: Geometry | null; indents: Indents | null; paper: Axis; left: number; width: number;
-  scale: number; viewportHeight: number; sheets: { axis: Axis; left: number; index: number }[];
+  scale: number; viewportHeight: number; sheets: { axis: Axis; index: number }[];
 };
 type TabAlign = Exclude<TabStop["alignment"], "clear">;
 type Marker = { type: "tab"; stop: TabStop; oldPosition: number | null }
@@ -32,11 +32,11 @@ type Drag = {
 };
 const symbols: Record<TabAlign, string> = { left: "└", center: "┴", right: "┘", decimal: "⊥" };
 const rulerLabels = {
-  en: ["Vertical ruler", "Left indent", "Right indent", "First line indent", "cm"],
-  tr: ["Dikey cetvel", "Sol girinti", "Sağ girinti", "İlk satır girintisi", "cm"],
-  fr: ["Règle verticale", "Retrait à gauche", "Retrait à droite", "Retrait de première ligne", "cm"],
-  zh: ["垂直标尺", "左缩进", "右缩进", "首行缩进", "厘米"],
-  ar: ["المسطرة العمودية", "المسافة البادئة اليسرى", "المسافة البادئة اليمنى", "المسافة البادئة للسطر الأول", "سم"],
+  en: ["Vertical ruler", "Left indent", "Right indent", "First line indent", "cm", "Hide ruler"],
+  tr: ["Dikey cetvel", "Sol girinti", "Sağ girinti", "İlk satır girintisi", "cm", "Cetveli gizle"],
+  fr: ["Règle verticale", "Retrait à gauche", "Retrait à droite", "Retrait de première ligne", "cm", "Masquer la règle"],
+  zh: ["垂直标尺", "左缩进", "右缩进", "首行缩进", "厘米", "隐藏标尺"],
+  ar: ["المسطرة العمودية", "المسافة البادئة اليسرى", "المسافة البادئة اليمنى", "المسافة البادئة للسطر الأول", "سم", "إخفاء المسطرة"],
 };
 
 function paragraphPosition(state: EditorState): number | null {
@@ -75,14 +75,13 @@ function rulerReading(view: EditorView, track: HTMLElement, shell: HTMLElement):
   };
   const sheets: Reading["sheets"] = [];
   for (const [index, page] of physicalPages.entries()) {
-    const { width, height, margins } = page.geometry;
+    const { height, margins } = page.geometry;
     const axis = {
       start: rect.top + page.top * scale - top,
       length: height * scale / 15, before: margins.top * scale / 15, after: margins.bottom * scale / 15,
     };
     if (axis.start > shell.clientHeight) break;
-    const left = rect.left + (rect.width - width * scale / 15) / 2 - shellRect.left;
-    if (left >= 28 && left <= shell.clientWidth + 26 && axis.start + axis.length >= 0) sheets.push({ axis, left, index });
+    if (axis.start + axis.length >= 0) sheets.push({ axis, index });
   }
   const pos = paragraphPosition(view.state);
   const geometry = pos === null ? null : caretGeometry(view, pos);
@@ -105,11 +104,11 @@ function RulerScale({ axis, pixelsPerCm, origin = axis.start + axis.before, reve
   </div>;
 }
 
-export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog }:
-  { view: EditorView | null; tick: number; zoom: number; shellRef: RefObject<HTMLDivElement | null>; onOpenDialog: () => void }) {
+export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog, onHide }:
+  { view: EditorView | null; tick: number; zoom: number; shellRef: RefObject<HTMLDivElement | null>; onOpenDialog: () => void; onHide: () => void }) {
   const { locale } = useLocale();
   const t = tabLabels(locale);
-  const [vertical, leftIndent, rightIndent, firstLine, unit] = rulerLabels[locale];
+  const [vertical, leftIndent, rightIndent, firstLine, unit, hide] = rulerLabels[locale];
   const indentLabels = { left: leftIndent, right: rightIndent, firstLine };
   const track = useRef<HTMLDivElement>(null), drag = useRef<Drag | null>(null);
   const measureRef = useRef<(() => void) | null>(null);
@@ -285,6 +284,10 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog }:
   const stops = snapshot?.stops?.filter(stop => stop.alignment !== "clear") ?? [];
   const pixelsPerCm = (reading?.scale ?? 1) * TWIPS_PER_CM / 15;
   return <div className="edtr-ruler" aria-label={t.ruler}>
+    <button type="button" className="edtr-ruler-corner" aria-label={hide} title={hide} onClick={() => {
+      onHide();
+      if (view && !view.isDestroyed) view.focus();
+    }}><span aria-hidden="true">×</span></button>
     <div ref={track} dir="ltr" data-tab-ruler-track className="edtr-ruler-track"
       style={reading ? { width: reading.width } : undefined}
       onPointerDown={e => { if (e.target === e.currentTarget) start(e); }}
@@ -316,7 +319,7 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog }:
           onKeyDown={e => indentKey(e, key)}><span aria-hidden="true" /></button>;
       })}
     </div>
-    <div className="edtr-ruler-tools" dir="ltr" style={{ left: Math.max(4, (reading?.paper.start ?? 0) - 53) }}>
+    <div className="edtr-ruler-tools" dir="ltr" style={{ left: `calc(var(--edtr-ruler-gutter) + ${Math.max(4, (reading?.paper.start ?? 0) - 53)}px)` }}>
       <label className="edtr-ruler-tool" title={`${t.addType} · ${labels[alignment]}`}>
         <span aria-hidden="true">{symbols[alignment]}</span>
         <select aria-label={t.addType} value={alignment} disabled={!geometry || readOnly}
@@ -328,8 +331,8 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog }:
         aria-label={t.openDialog} title={t.openDialog}>…</button>
       {snapshot?.mixed && <span className="sr-only">{t.mixedValue}</span>}
     </div>
-    {reading && !!reading.sheets.length && <div className="edtr-vertical-rulers" aria-label={vertical} style={{ height: reading.viewportHeight }}>
-      {reading.sheets.map(({ axis, left, index }) => <div key={index} className="edtr-vertical-ruler" style={{ left: left - 26 }} data-vertical-ruler={index}>
+    {reading && <div className="edtr-vertical-rulers" aria-label={vertical} style={{ height: reading.viewportHeight }}>
+      {reading.sheets.map(({ axis, index }) => <div key={index} className="edtr-vertical-ruler" data-vertical-ruler={index}>
         <RulerScale axis={axis} pixelsPerCm={pixelsPerCm} vertical />
       </div>)}
     </div>}

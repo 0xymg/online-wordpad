@@ -91,6 +91,7 @@ import { centerImageOnSheet } from "@/lib/ruler-geometry";
 import { imageAnchorOnPage } from "@/lib/image-page-drag";
 import { imageVisualElement, applyImageLayout, syncImageSelectionFrame } from "@/lib/image-layout";
 import { prepareImageFile, insertWidth } from "@/lib/image-util";
+import { imageCaretAfter, insertImagesAtSelection } from "@/lib/image-insertion";
 import { OPEN_ACCEPT } from "@/lib/doc-import";
 import WelcomeScreen from "./WelcomeScreen";
 
@@ -903,6 +904,7 @@ const ZOOM_PRESETS = [50, 75, 90, 100, 110, 125, 150];
 
 const FILES_KEY = "wordpad-files";
 const ACTIVE_KEY = "wordpad-active";
+const RULER_KEY = "wordpad-ruler";
 const DEFAULT_EDITOR_BG = "#f5f6f8";
 
 function newId(): string {
@@ -918,13 +920,17 @@ function serializeDoc(doc: PMNode): string {
 }
 
 function loadFiles(): { list: FileItem[]; active: string } {
+  const raw = localStorage.getItem(FILES_KEY);
+  const stored = raw !== null;
   let list: FileItem[] = [];
-  let stored = false;
-  try {
-    const raw = localStorage.getItem(FILES_KEY);
-    if (raw) { list = JSON.parse(raw); stored = true; }
-  } catch { list = []; }
-  if (!Array.isArray(list)) { list = []; stored = false; }
+  if (stored) {
+    const saved: unknown = JSON.parse(raw);
+    if (!Array.isArray(saved) || saved.some(item => !item || typeof item.id !== "string"
+      || typeof item.name !== "string" || (item.html != null && typeof item.html !== "string"))) {
+      throw new Error("Invalid saved document list");
+    }
+    list = saved;
+  }
   // An empty stored list means the visitor deleted everything — respect that
   // and let the start screen offer a new document instead of conjuring one.
   // First visit ever: a blank page, ready to type into.
@@ -1219,6 +1225,7 @@ export default function Editor({
   // True until the first document (DB or localStorage) lands in the editor,
   // so visitors see a loading page instead of a flash of empty paper.
   const [initialLoading, setInitialLoading] = useState(true);
+  const [startupIssue, setStartupIssue] = useState(false);
   const { confirm: confirmDialog, prompt: promptDialog, dialogs: askDialogs } = useAskDialogs();
   const [verifyDismissed, setVerifyDismissed] = useState(false);
   const { data: session, isPending: sessionPending } = useSession();
@@ -2394,21 +2401,25 @@ export default function Editor({
   }, [addNewDocument, closeHome, locale, t.toast.openFailed]);
 
   // ── Image insert (file picker, paste, drag-drop share this path) ─────────
-  const insertImageFromFile = useCallback(async (imageFile: File) => {
+  const insertImageFiles = useCallback(async (imageFiles: readonly File[]) => {
     const v = viewRef.current;
-    if (!v) return;
-    try {
+    const id = loadedIdRef.current;
+    if (!v || !v.editable || !id || activeIdRef.current !== id) return;
+    const preparedFiles = await Promise.allSettled(imageFiles.map(async imageFile => {
       const prepared = await prepareImageFile(imageFile);
-      if (!prepared.src) return;
-      const node = mySchema.nodes.image.create({
+      return prepared.src ? mySchema.nodes.image.create({
         src: prepared.src,
         alt: imageFile.name || "image",
         title: "",
         width: insertWidth(prepared.widthPx),
-      });
-      v.dispatch(v.state.tr.replaceSelectionWith(node).scrollIntoView());
-      v.focus();
-    } catch {}
+      }) : null;
+    }));
+    if (viewRef.current !== v || v.isDestroyed || !v.editable || loadedIdRef.current !== id || activeIdRef.current !== id) return;
+    const images = preparedFiles.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+    if (!images.length) return;
+    const tr = insertImagesAtSelection(v.state, images);
+    if (tr.docChanged) v.dispatch(tr);
+    v.focus();
   }, []);
 
   const logout = useCallback(async () => {
@@ -2488,7 +2499,13 @@ export default function Editor({
     viewRef.current?.focus();
   }, []);
   const toggleToolbar = useCallback(() => setShowToolbar((s) => !s), []);
-  const toggleRuler = useCallback(() => setShowRuler((s) => !s), []);
+  const toggleRuler = useCallback(() => {
+    const visible = !showRuler;
+    setShowRuler(visible);
+    if (!isAuthedRef.current) {
+      try { localStorage.setItem(RULER_KEY, String(visible)); } catch {}
+    }
+  }, [showRuler]);
   const toggleSpellcheck = useCallback(() => setSpellcheckOn((s) => !s), []);
   const toggleFocusMode = useCallback(() => setFocusMode((f) => !f), []);
   const saveNow = useCallback(() => { flushSave(); toast.success(t.toast.saved); }, [flushSave]);
@@ -2584,7 +2601,7 @@ export default function Editor({
             const $pos = v.state.doc.resolve(dropCoords.pos);
             v.dispatch(v.state.tr.setSelection(TextSelection.near($pos)));
           }
-          droppedImages.forEach((f) => insertImageFromFile(f));
+          void insertImageFiles(droppedImages);
           return true;
         }
 
@@ -2639,10 +2656,20 @@ export default function Editor({
         if (!imageFile) return false;
 
         e.preventDefault();
-        insertImageFromFile(imageFile);
+        void insertImageFiles([imageFile]);
         return true;
       },
       handleKeyDown(v, event) {
+        const selectedImage = v.state.selection;
+        if (selectedImage instanceof NodeSelection && selectedImage.node.type === mySchema.nodes.image
+          && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && !event.isComposing) {
+          const anchor = v.nodeDOM(selectedImage.from);
+          const rtl = anchor instanceof HTMLElement && getComputedStyle(anchor).direction === "rtl";
+          if (event.key === "ArrowDown" || event.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
+            const caret = imageCaretAfter(v.state.doc, selectedImage.to, selectedImage.node);
+            if (caret) { v.dispatch(v.state.tr.setSelection(caret).scrollIntoView()); return true; }
+          }
+        }
         if ((event.key === "Enter" || event.key === " ") && !event.isComposing) {
           const selected = v.state.selection instanceof NodeSelection && v.state.selection.node.type.name === "note_reference" ? v.state.selection.node.attrs.noteId : null;
           const focused = event.target instanceof Element ? event.target.closest("[data-edtr-note-reference]")?.getAttribute("data-note-id") : null;
@@ -2763,7 +2790,7 @@ export default function Editor({
       if (viewRef.current === view) viewRef.current = null;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshDocInfo, refreshImagePopover, refreshSlashMenu, save, insertImageFromFile, maybeAutoName]);
+  }, [refreshDocInfo, refreshImagePopover, refreshSlashMenu, save, insertImageFiles, maybeAutoName]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -2799,8 +2826,23 @@ export default function Editor({
 
   // Load documents + preferences once the session resolves (DB when signed in, localStorage for guests).
   useEffect(() => {
-    if (sessionPending || !viewRef.current) return;
+    const v = viewRef.current;
+    if (!v) return;
     let cancelled = false;
+    const showStartupIssue = () => {
+      if (cancelled || v.isDestroyed) return;
+      if (!loadedIdRef.current) v.setProps({ editable: () => false });
+      setInitialLoading(false);
+      setStartupIssue(true);
+    };
+    const timeout = window.setTimeout(showStartupIssue, 12000);
+    const finishStartup = () => {
+      window.clearTimeout(timeout);
+      setStartupIssue(false);
+      setInitialLoading(false);
+    };
+    const cleanup = () => { cancelled = true; window.clearTimeout(timeout); };
+    if (sessionPending) return cleanup;
     // Show the start screen *before* the documents load, so signing in doesn't
     // flash the editor first. A ?doc=… deep link goes straight to the editor.
     const welcomeUid = authUser?.id ?? "";
@@ -2818,7 +2860,8 @@ export default function Editor({
         const deepLinkHtmlPromise = deepLinkId
           ? getDocumentHtml(deepLinkId).catch(() => null)
           : null;
-        let docs = await listDocuments().catch(() => [] as DocListItem[]);
+        let docs: DocListItem[] = await listDocuments();
+        if (cancelled) return;
         if (!docs.length) {
           // Migrate guest files from localStorage; fall back to a Welcome doc if nothing there.
           const { list: localFiles } = loadFiles();
@@ -2833,10 +2876,12 @@ export default function Editor({
               localFiles.map((f) => createDocument(f.name, f.html ?? "<p></p>").catch(() => null))
             );
             docs = created.filter(Boolean) as DocListItem[];
-            try {
-              localStorage.removeItem(FILES_KEY);
-              localStorage.removeItem(ACTIVE_KEY);
-            } catch {}
+            if (!cancelled && docs.length === localFiles.length) {
+              try {
+                localStorage.removeItem(FILES_KEY);
+                localStorage.removeItem(ACTIVE_KEY);
+              } catch {}
+            }
           }
         }
         if (cancelled) return;
@@ -2856,7 +2901,9 @@ export default function Editor({
             deepLinkHtmlPromise && active.id === deepLinkId
               ? await deepLinkHtmlPromise
               : await getDocumentHtml(active.id).catch(() => null);
-          activeHtml = fetched ?? "<p></p>";
+          if (cancelled) return;
+          if (fetched === null) throw new Error("Could not load active document");
+          activeHtml = fetched;
           docs = docs.map((d) => (d.id === active.id ? { ...d, html: activeHtml } : d));
         }
         if (cancelled) return;
@@ -2869,7 +2916,7 @@ export default function Editor({
         // Writing it on a plain /pad visit would make the next reload look like
         // a deep link and skip the start screen.
         if (deepLinked) syncUrlToDoc(active.id);
-        setInitialLoading(false);
+        finishStartup();
         const prefs = await prefsPromise;
         if (cancelled) return;
         if (prefs) applyPreferences(prefs);
@@ -2894,14 +2941,16 @@ export default function Editor({
         else { setDocFromHtml("<p></p>"); setDocTitle(""); openHome(false); }
         if (deepLinked) syncUrlToDoc(activeId);
         try {
+          const ruler = localStorage.getItem(RULER_KEY);
+          if (ruler === "true" || ruler === "false") setShowRuler(ruler === "true");
           localStorage.setItem(FILES_KEY, JSON.stringify(list));
           localStorage.setItem(ACTIVE_KEY, activeId);
         } catch {}
-        setInitialLoading(false);
+        finishStartup();
         prefsLoadedRef.current = true;
       }
-    })();
-    return () => { cancelled = true; };
+    })().catch(showStartupIssue).finally(() => window.clearTimeout(timeout));
+    return cleanup;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.id, sessionPending]);
 
@@ -3032,7 +3081,7 @@ export default function Editor({
 
     if (dialog.mode === "image") {
       const node = mySchema.nodes.image.create({ src: href, alt: "", title: "", width: "480px" });
-      v.dispatch(v.state.tr.replaceSelectionWith(node).scrollIntoView());
+      if (v.editable) v.dispatch(insertImagesAtSelection(v.state, [node]));
     } else {
       const mt = mySchema.marks.link;
       const tr = v.state.tr;
@@ -3504,7 +3553,7 @@ export default function Editor({
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
-          if (f) insertImageFromFile(f);
+          if (f) void insertImageFiles([f]);
         }}
       />
       <input
@@ -3638,10 +3687,10 @@ export default function Editor({
         <button type="button" onClick={showSectionLayout} className="shrink-0 underline underline-offset-2">{sectionLabels(locale).title}</button>
       </div>}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="edtr-editor-workspace relative flex min-h-0 min-w-0 flex-1 flex-col" data-rulers-visible={showRuler && !focusMode ? "true" : undefined}>
       {showRuler && !focusMode && (
         <Suspense fallback={<div className="edtr-ruler" aria-hidden="true" />}>
-          <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} />
+          <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} onHide={toggleRuler} />
         </Suspense>
       )}
       <div
@@ -3653,7 +3702,7 @@ export default function Editor({
             content that is still on its way; it clears the moment it lands. */}
         {initialLoading && (
           <div
-            className="absolute inset-0 z-10 flex justify-center pt-10"
+            className="edtr-editor-loading absolute inset-0 z-10 flex justify-center pt-10"
             style={{ backgroundColor: paperBgColor }}
             aria-hidden="true"
           >
@@ -3667,6 +3716,22 @@ export default function Editor({
                 <div className="h-3 rounded bg-gray-100 dark:bg-white/10" />
                 <div className="h-3 w-3/4 rounded bg-gray-100 dark:bg-white/10" />
               </div>
+            </div>
+          </div>
+        )}
+        {startupIssue && (
+          <div className="absolute inset-0 z-10 flex items-start justify-center bg-background/95 p-4 pt-12" role="alert" data-editor-startup-issue>
+            <div className="max-w-sm rounded-lg border bg-card p-4 text-sm shadow-sm">
+              <p>{({
+                en: "The editor could not open your saved documents. Your saved data has not been reset.",
+                tr: "Editör kayıtlı belgelerini açamadı. Kayıtlı verilerin sıfırlanmadı.",
+                fr: "L’éditeur n’a pas pu ouvrir vos documents enregistrés. Vos données n’ont pas été réinitialisées.",
+                zh: "编辑器无法打开已保存的文档。已保存的数据未被重置。",
+                ar: "تعذّر فتح المستندات المحفوظة. لم تُعَد تهيئة بياناتك المحفوظة.",
+              })[locale]}</p>
+              <button type="button" className="mt-3 rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={() => window.location.reload()}>
+                {({ en: "Reload editor", tr: "Editörü yeniden yükle", fr: "Recharger l’éditeur", zh: "重新加载编辑器", ar: "إعادة تحميل المحرر" })[locale]}
+              </button>
             </div>
           </div>
         )}

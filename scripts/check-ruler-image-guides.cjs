@@ -35,6 +35,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     const paragraph = editor.getByText("First line with a ruler.");
     await paragraph.click();
     const track = page.locator("[data-tab-ruler-track]");
+    const workspace = page.locator(".edtr-editor-workspace");
+    const verticalRail = page.locator(".edtr-vertical-rulers");
+    const hideRuler = page.getByRole("button", { name: "Hide ruler", exact: true });
     const firstIndent = track.locator('[data-ruler-indent="firstLine"]');
     await firstIndent.waitFor();
     await page.locator('[data-vertical-ruler="0"]').waitFor();
@@ -54,6 +57,18 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     for (const zoom of [100, 50]) {
       await page.getByRole("combobox", { name: "Zoom", exact: true }).click();
       await page.getByRole("option", { name: zoom + "%", exact: true }).click();
+      const rail = await verticalRail.boundingBox();
+      near(rail.x, (await workspace.boundingBox()).x);
+      near(rail.x + rail.width, (await page.locator(".editor-shell").boundingBox()).x);
+      const corner = await hideRuler.boundingBox(), horizontal = await track.boundingBox();
+      near(corner.x, rail.x);
+      near(corner.x + corner.width, horizontal.x);
+      near(corner.y + corner.height, rail.y);
+      near(horizontal.y + horizontal.height, rail.y);
+      assert.deepEqual(await page.locator(".editor-shell").evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.paddingTop, style.paddingBottom];
+      }), ["0px", "0px"]);
       const bounds = await image.evaluate(img => {
         const host = img.closest(".pm-page");
         const sheet = host.getBoundingClientRect();
@@ -93,6 +108,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 
     await editor.getByText("Second page", { exact: true }).scrollIntoViewIfNeeded();
     await page.locator('[data-vertical-ruler="1"]').waitFor();
+    await hideRuler.click();
+    await track.waitFor({ state: "detached" });
+    await verticalRail.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => localStorage.getItem("wordpad-ruler")), "false");
+    await page.getByRole("menuitem", { name: "View", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Ruler", exact: true }).click();
+    await track.waitFor();
     await page.getByRole("menuitem", { name: "View", exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: "Ruler", exact: true }).click();
     await track.waitFor({ state: "detached" });
