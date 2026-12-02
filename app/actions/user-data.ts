@@ -6,9 +6,9 @@ import { auth } from "@/lib/auth";
 import { pool } from "@/lib/db";
 
 export type DocRow = { id: string; name: string; html: string; folder?: string | null };
-// List rows carry metadata only — html is fetched per document (getDocumentHtml)
-// so startup doesn't ship the whole library over the wire.
+// Only the active row carries HTML at startup; other bodies load on demand.
 export type DocListItem = { id: string; name: string; html?: string; folder?: string | null };
+export type EditorDocumentBootstrap = { documents: DocListItem[]; activeId: string | null };
 
 async function requireUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -56,14 +56,33 @@ function ensureFolderColumn(): Promise<void> {
 
 /* ── Documents ─────────────────────────────────────────────────────────── */
 
-export async function listDocuments(): Promise<DocListItem[]> {
+export async function loadEditorDocuments(preferredId: string | null): Promise<EditorDocumentBootstrap> {
   const userId = await requireUserId();
-  await ensureFolderColumn();
-  const { rows } = await pool.query<DocListItem>(
-    `SELECT id, name, folder FROM "document" WHERE user_id = $1 ORDER BY updated_at DESC`,
-    [userId]
-  );
-  return rows;
+  type BootstrapRow = Omit<DocListItem, "html"> & { html: string | null };
+  const read = (withFolder: boolean) => pool.query<BootstrapRow>(`
+    WITH selected AS (
+      SELECT COALESCE(
+        (SELECT id FROM "document" WHERE user_id = $1 AND id = $2),
+        (SELECT id FROM "document" WHERE user_id = $1 ORDER BY updated_at DESC, id LIMIT 1)
+      ) AS id
+    )
+    SELECT d.id, d.name, ${withFolder ? "d.folder" : "NULL::text AS folder"},
+           CASE WHEN d.id = selected.id THEN d.html END AS html
+    FROM "document" d CROSS JOIN selected
+    WHERE d.user_id = $1
+    ORDER BY d.updated_at DESC, d.id`, [userId, preferredId]);
+  let result;
+  try { result = await read(true); }
+  catch (error) {
+    // Older databases have no folder column. Opening a document must not
+    // take a table lock or require ALTER permissions to display it.
+    if ((error as { code?: string }).code !== "42703") throw error;
+    result = await read(false);
+  }
+  return {
+    activeId: result.rows.find(row => row.html !== null)?.id ?? null,
+    documents: result.rows.map(({ html, ...item }) => html === null ? item : { ...item, html }),
+  };
 }
 
 export async function getDocumentHtml(id: string): Promise<string | null> {

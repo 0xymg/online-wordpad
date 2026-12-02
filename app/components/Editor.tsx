@@ -35,7 +35,7 @@ import { paragraphStylePlugin, splitStyledParagraph } from "@/lib/paragraph-styl
 import { printPageStyle } from "@/lib/print-style";
 import { updateRunningNumbering } from "@/lib/running-content";
 import { wrapDocumentHtml, type DocumentLayout } from "@/lib/document-layout";
-import { useEffect, useRef, useCallback, useMemo, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useCallback, useMemo, useState, lazy, Suspense, type CSSProperties } from "react";
 import { useReactToPrint } from "react-to-print";
 import { DOMSerializer, Node as PMNode } from "prosemirror-model";
 import { EditorState, Transaction, AllSelection, TextSelection, NodeSelection } from "prosemirror-state";
@@ -121,11 +121,12 @@ import { useT, useLocale } from "./I18nProvider";
 import { isLocale, LOCALE_TAGS, type Dictionary } from "@/lib/i18n";
 import { VARIABLE_INPUT_RULE, resolveVariable, type VariableContext } from "@/lib/doc-variables";
 import {
-  listDocuments, createDocument, updateDocument, renameDocument, deleteDocument,
+  createDocument, updateDocument, renameDocument, deleteDocument,
   getDocumentHtml, getPreferences, savePreferences,
-  saveVersion, listVersions, getVersionHtml, type DocListItem,
+  saveVersion, listVersions, getVersionHtml, type DocListItem, type EditorDocumentBootstrap,
 } from "@/app/actions/user-data";
 import { saveGuestVersion, listGuestVersions, removeGuestVersions } from "@/lib/versions";
+import { readLocalDocumentIndex } from "@/lib/local-editor-documents";
 import { ensureFontsInHtml } from "@/lib/editor-fonts";
 
 
@@ -907,6 +908,13 @@ const ACTIVE_KEY = "wordpad-active";
 const RULER_KEY = "wordpad-ruler";
 const DEFAULT_EDITOR_BG = "#f5f6f8";
 
+async function readEditorDocuments<T>(query: URLSearchParams, signal: AbortSignal): Promise<T> {
+  const search = query.toString();
+  const response = await fetch(`/api/editor/documents${search ? `?${search}` : ""}`, { cache: "no-store", signal });
+  if (!response.ok) throw new Error("Documents unavailable");
+  return response.json();
+}
+
 function newId(): string {
   try { return crypto.randomUUID(); } catch { return `f-${Date.now()}-${Math.floor(Math.random() * 1e6)}`; }
 }
@@ -919,33 +927,25 @@ function serializeDoc(doc: PMNode): string {
   return wrapDocumentHtml(tmp.innerHTML, doc.attrs.layout, doc.attrs.documentModel);
 }
 
-function loadFiles(): { list: FileItem[]; active: string } {
+function loadFiles(): { list: FileItem[]; active: string; unrecognized: unknown[]; stored: boolean } {
   const raw = localStorage.getItem(FILES_KEY);
   const stored = raw !== null;
-  let list: FileItem[] = [];
-  if (stored) {
-    const saved: unknown = JSON.parse(raw);
-    if (!Array.isArray(saved) || saved.some(item => !item || typeof item.id !== "string"
-      || typeof item.name !== "string" || (item.html != null && typeof item.html !== "string"))) {
-      throw new Error("Invalid saved document list");
-    }
-    list = saved;
-  }
+  const { list, unrecognized } = raw === null ? { list: [] as FileItem[], unrecognized: [] } : readLocalDocumentIndex(raw);
   // An empty stored list means the visitor deleted everything — respect that
   // and let the start screen offer a new document instead of conjuring one.
   // First visit ever: a blank page, ready to type into.
   if (!list.length && !stored) {
     const legacy = localStorage.getItem("wordpad-content-pm");
     const legacyTitle = localStorage.getItem("wordpad-title");
-    list = [{
+    list.push({
       id: newId(),
       name: legacy ? (legacyTitle || "Untitled document") : "Untitled document",
       html: legacy || "<p></p>",
-    }];
+    });
   }
   let active = localStorage.getItem(ACTIVE_KEY) || "";
   if (!list.find((f) => f.id === active)) active = list[0]?.id ?? "";
-  return { list, active };
+  return { list, active, unrecognized, stored };
 }
 
 type SlashCommandId =
@@ -1199,14 +1199,14 @@ export default function Editor({
   const [files, setFiles] = useState<FileItem[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const filesRef = useRef<FileItem[]>([]);
+  const unrecognizedGuestFilesRef = useRef<unknown[]>([]);
   const activeIdRef = useRef<string>("");
   // Id of the document whose content is currently inside the editor view.
   // Equals activeIdRef except during the short window where a member switch is
   // still fetching html — saves/commits always target the doc the content
   // actually belongs to, so a slow fetch can never cross-write documents.
   const loadedIdRef = useRef<string>("");
-  // Id whose html fetch is in flight (member doc switch), null otherwise.
-  const htmlFetchRef = useRef<string | null>(null);
+  const htmlFetchRef = useRef<{ id: string; controller: AbortController } | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   // Kept mounted for the length of the exit animation after `profileOpen`
@@ -1226,6 +1226,7 @@ export default function Editor({
   // so visitors see a loading page instead of a flash of empty paper.
   const [initialLoading, setInitialLoading] = useState(true);
   const [startupIssue, setStartupIssue] = useState(false);
+  const [startupAttempt, setStartupAttempt] = useState(0);
   const { confirm: confirmDialog, prompt: promptDialog, dialogs: askDialogs } = useAskDialogs();
   const [verifyDismissed, setVerifyDismissed] = useState(false);
   const { data: session, isPending: sessionPending } = useSession();
@@ -1276,11 +1277,6 @@ export default function Editor({
   // The id is applied only once, so reloading the list (e.g. after signing in)
   // doesn't re-apply an id that belonged to the previous storage.
   const deepLinkUsedRef = useRef(false);
-  const takeDeepLinkId = useCallback(() => {
-    if (deepLinkUsedRef.current) return null;
-    deepLinkUsedRef.current = true;
-    return initialDeepLinkId;
-  }, [initialDeepLinkId]);
   const lastSnapAtRef = useRef<Record<string, number>>({});
   const [runningEditor, setRunningEditor] = useState<{ id: string; section: number } | null>(null);
   const closeRunningEditor = useCallback(() => setRunningEditor(null), []);
@@ -1395,6 +1391,16 @@ export default function Editor({
   const pageWidthPx = documentLayout ? documentLayout.width / 15 : isLandscape ? 1123 : 794;
   const pageHeightPx = documentLayout ? documentLayout.height / 15 : isLandscape ? 794 : 1123;
   const pageMargins = documentLayout?.sectionMargins?.[0] ?? documentLayout?.margins ?? { top: pageMarginCm / 2.54 * 1440, right: pageMarginCm / 2.54 * 1440, bottom: pageMarginCm / 2.54 * 1440, left: pageMarginCm / 2.54 * 1440 };
+  const pageStyle = {
+    "--page-margin": `${pageMarginCm}cm`,
+    "--page-margin-top": `${pageMargins.top / 15}px`,
+    "--page-margin-right": `${pageMargins.right / 15}px`,
+    "--page-margin-bottom": `${pageMargins.bottom / 15}px`,
+    "--page-margin-left": `${pageMargins.left / 15}px`,
+    "--page-w": `${pageWidthPx}px`,
+    "--page-h": `${pageHeightPx}px`,
+    zoom: zoomPercent / 100,
+  } as CSSProperties;
 
   const [activeMargins,setActiveMargins]=useState<PageMargins>({top:1440,bottom:1440,left:1440,right:1440});
   useEffect(()=>{const v=viewRef.current;if(!v)return;const next=requestedMargins(v.state.doc,activeSection(v.state));setActiveMargins(previous=>Object.keys(next).every(key=>next[key as keyof PageMargins]===previous[key as keyof PageMargins])?previous:next);},[tick,documentLayout]);
@@ -1662,7 +1668,7 @@ export default function Editor({
     if (active !== undefined) { activeIdRef.current = active; setActiveId(active); }
     if (!isAuthedRef.current) {
       try {
-        localStorage.setItem(FILES_KEY, JSON.stringify(list));
+        localStorage.setItem(FILES_KEY, JSON.stringify([...list, ...unrecognizedGuestFilesRef.current]));
         if (active) localStorage.setItem(ACTIVE_KEY, active);
       } catch {}
     }
@@ -1694,7 +1700,7 @@ export default function Editor({
         .catch(() => setSaveStatus("error"));
     } else {
       try {
-        localStorage.setItem(FILES_KEY, JSON.stringify(list));
+        localStorage.setItem(FILES_KEY, JSON.stringify([...list, ...unrecognizedGuestFilesRef.current]));
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -1885,60 +1891,51 @@ export default function Editor({
     remeasurePagination(v);
     // Persist successful v0 migrations so opening again retains the allocated
     // identities even if the user does not type into the document.
-    if (loadedIdRef.current && serializeDoc(v.state.doc) !== html) save(v.state);
+    const openedId = loadedIdRef.current;
+    const openedDoc = v.state.doc;
+    if (openedId) requestAnimationFrame(() => window.setTimeout(() => {
+      if (viewRef.current !== v || v.isDestroyed || loadedIdRef.current !== openedId
+        || v.state.doc !== openedDoc || pendingSaveRef.current) return;
+      if (serializeDoc(openedDoc) !== html) save(v.state);
+    }, 0));
     return true;
   }, [refreshDocInfo, locale, save]);
-
-  // Snapshot the current editor html into the file list, persisting the previous doc if signed in.
-  // Cancels any pending debounced save first — this snapshot supersedes it.
-  const commitCurrent = useCallback((list: FileItem[]): FileItem[] => {
-    const v = viewRef.current;
-    if (!v) return list;
-    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
-    pendingSaveRef.current = null;
-    if (!loadedIdRef.current) return list;
-    const html = serializeDoc(v.state.doc);
-    // The editor may briefly hold a different doc than the active one (while a
-    // switch fetches html) — commit to the doc the content belongs to.
-    const id = loadedIdRef.current;
-    if (isAuthedRef.current && id) updateDocument(id, html).catch(() => setSaveStatus("error"));
-    return list.map((f) => (f.id === id ? { ...f, html } : f));
-  }, []);
 
   // Put a document's content into the editor. Guests (and already-visited
   // member docs) have html in the list and swap synchronously; a member doc
   // opened for the first time fetches its html, shows the paper skeleton
   // meanwhile, and caches the result so re-opening is instant.
   const loadIntoEditor = useCallback((target: FileItem) => {
+    htmlFetchRef.current?.controller.abort();
+    htmlFetchRef.current = null;
     setDocTitle(target.name);
     if (target.html !== undefined) {
-      htmlFetchRef.current = null; // supersedes any in-flight fetch
       loadedIdRef.current = target.id;
       setDocFromHtml(target.html);
       setInitialLoading(false);
       return;
     }
     const id = target.id;
-    htmlFetchRef.current = id;
+    const request = { id, controller: new AbortController() };
+    htmlFetchRef.current = request;
     setInitialLoading(true);
-    getDocumentHtml(id)
-      .then((html) => {
-        if (htmlFetchRef.current !== id || activeIdRef.current !== id) return;
-        const resolved = html ?? "<p></p>";
-        const list = filesRef.current.map((f) => (f.id === id ? { ...f, html: resolved } : f));
+    readEditorDocuments<{ html: string }>(new URLSearchParams({ id }), request.controller.signal)
+      .then(({ html }) => {
+        if (htmlFetchRef.current !== request || activeIdRef.current !== id) return;
+        const list = filesRef.current.map((f) => (f.id === id ? { ...f, html } : f));
         filesRef.current = list;
         setFiles(list);
         // Anything typed into the (hidden) previous document while the fetch
         // was in flight still belongs to it — flush before swapping.
         flushSave();
         loadedIdRef.current = id;
-        setDocFromHtml(resolved);
+        setDocFromHtml(html);
       })
       .catch(() => {
-        toast.error(tRef.current.toast.openFailed);
+        if (htmlFetchRef.current === request) toast.error(tRef.current.toast.openFailed);
       })
       .finally(() => {
-        if (htmlFetchRef.current === id) {
+        if (htmlFetchRef.current === request) {
           htmlFetchRef.current = null;
           setInitialLoading(false);
         }
@@ -1953,20 +1950,21 @@ export default function Editor({
       if (history) syncUrlToDoc(id);
       // A failed html fetch can leave the active document unloaded — selecting
       // it again retries.
-      if (loadedIdRef.current !== id && htmlFetchRef.current !== id) {
+      if (loadedIdRef.current !== id && htmlFetchRef.current?.id !== id) {
         const target = filesRef.current.find((f) => f.id === id);
         if (target) loadIntoEditor(target);
       }
       return;
     }
-    const list = commitCurrent(filesRef.current);
+    flushSave();
+    const list = filesRef.current;
     const target = list.find((f) => f.id === id);
     if (!target) return;
     lastAutoNameRef.current = null;
     applyFiles(list, id);
     loadIntoEditor(target);
     if (history) syncUrlToDoc(id, true);
-  }, [applyFiles, commitCurrent, loadIntoEditor, syncUrlToDoc]);
+  }, [applyFiles, flushSave, loadIntoEditor, syncUrlToDoc]);
 
   // Browser back/forward moves between documents opened in this tab, and in
   // and out of the start screen (/welcome).
@@ -1987,12 +1985,14 @@ export default function Editor({
     try { parseHtmlToDoc(html); }
     catch { toast.error(sectionLabels(locale).unsupportedModel); return; }
     if (isAuthedRef.current) {
-      const list = commitCurrent(filesRef.current);
+      flushSave();
+      const list = filesRef.current;
       lastAutoNameRef.current = null;
       // The start screen closes the moment a template is picked, so without the
       // skeleton the previous document sits there in full view for as long as
       // the round trip takes. Clearing the fetch ref supersedes any in-flight
       // html load so its `finally` can't clear the skeleton out from under us.
+      htmlFetchRef.current?.controller.abort();
       htmlFetchRef.current = null;
       setInitialLoading(true);
       try {
@@ -2035,7 +2035,7 @@ export default function Editor({
       syncUrlToDoc(id);
       try { localStorage.setItem(ACTIVE_KEY, id); } catch {}
     }
-  }, [applyFiles, commitCurrent, confirmDialog, setDocFromHtml, syncUrlToDoc, locale, t.dialog.replaceDocBody, t.dialog.replaceDocConfirm, t.dialog.replaceDocTitle, t.toast.createFailed]);
+  }, [applyFiles, confirmDialog, flushSave, setDocFromHtml, syncUrlToDoc, locale, t.dialog.replaceDocBody, t.dialog.replaceDocConfirm, t.dialog.replaceDocTitle, t.toast.createFailed]);
 
   const createFile = useCallback(() => {
     return addNewDocument(t.sidebar.untitled, "<p></p>");
@@ -2296,6 +2296,7 @@ export default function Editor({
     lastSnapAtRef.current[id] = Date.now();
     // The restored content belongs to the active doc — supersede any pending
     // html fetch and point saves at it.
+    htmlFetchRef.current?.controller.abort();
     htmlFetchRef.current = null;
     loadedIdRef.current = id;
     setDocFromHtml(html);
@@ -2829,6 +2830,7 @@ export default function Editor({
     const v = viewRef.current;
     if (!v) return;
     let cancelled = false;
+    const controller = new AbortController();
     const showStartupIssue = () => {
       if (cancelled || v.isDestroyed) return;
       if (!loadedIdRef.current) v.setProps({ editable: () => false });
@@ -2838,11 +2840,14 @@ export default function Editor({
     const timeout = window.setTimeout(showStartupIssue, 12000);
     const finishStartup = () => {
       window.clearTimeout(timeout);
+      deepLinkUsedRef.current = true;
       setStartupIssue(false);
       setInitialLoading(false);
     };
-    const cleanup = () => { cancelled = true; window.clearTimeout(timeout); };
+    const cleanup = () => { cancelled = true; controller.abort(); window.clearTimeout(timeout); };
     if (sessionPending) return cleanup;
+    prefsLoadedRef.current = false;
+    const deepLinkId = deepLinkUsedRef.current ? null : initialDeepLinkId;
     // Show the start screen *before* the documents load, so signing in doesn't
     // flash the editor first. A ?doc=… deep link goes straight to the editor.
     const welcomeUid = authUser?.id ?? "";
@@ -2852,19 +2857,17 @@ export default function Editor({
     }
     (async () => {
       if (authUser) {
-        // Startup roundtrips run in parallel: the document list, the user's
-        // preferences, and (when deep-linked) the target document's html all
-        // start together instead of waterfalling.
-        const deepLinkId = takeDeepLinkId();
-        const prefsPromise = getPreferences().catch(() => null);
-        const deepLinkHtmlPromise = deepLinkId
-          ? getDocumentHtml(deepLinkId).catch(() => null)
-          : null;
-        let docs: DocListItem[] = await listDocuments();
+        // Request the active body and list together, outside the queue used by
+        // writes and without putting preferences ahead of the document.
+        const query = new URLSearchParams(deepLinkId ? { active: deepLinkId } : {});
+        const boot = await readEditorDocuments<EditorDocumentBootstrap>(query, controller.signal);
+        let docs = boot.documents;
         if (cancelled) return;
         if (!docs.length) {
-          // Migrate guest files from localStorage; fall back to a Welcome doc if nothing there.
-          const { list: localFiles } = loadFiles();
+          // A damaged or restricted local store must not block a cloud account.
+          let guestCopy: ReturnType<typeof loadFiles> | null = null;
+          try { guestCopy = loadFiles(); } catch {}
+          const localFiles = guestCopy?.list ?? [];
           const stripped = (html: string) => html.replace(/<[^>]*>/g, "").trim();
           const hasRealContent =
             localFiles.length > 1 ||
@@ -2876,7 +2879,7 @@ export default function Editor({
               localFiles.map((f) => createDocument(f.name, f.html ?? "<p></p>").catch(() => null))
             );
             docs = created.filter(Boolean) as DocListItem[];
-            if (!cancelled && docs.length === localFiles.length) {
+            if (!cancelled && guestCopy && !guestCopy.unrecognized.length && docs.length === localFiles.length) {
               try {
                 localStorage.removeItem(FILES_KEY);
                 localStorage.removeItem(ACTIVE_KEY);
@@ -2892,40 +2895,27 @@ export default function Editor({
         }
         // An empty library is a valid state (everything was deleted): the start
         // screen is the only place that creates documents.
-        const active = deepLinked ?? docs[0];
-        // The list carries metadata only — fetch just the active doc's html
-        // (already in flight for deep links; migrated docs carry it inline).
-        let activeHtml = active?.html;
-        if (active && activeHtml === undefined) {
-          const fetched =
-            deepLinkHtmlPromise && active.id === deepLinkId
-              ? await deepLinkHtmlPromise
-              : await getDocumentHtml(active.id).catch(() => null);
-          if (cancelled) return;
-          if (fetched === null) throw new Error("Could not load active document");
-          activeHtml = fetched;
-          docs = docs.map((d) => (d.id === active.id ? { ...d, html: activeHtml } : d));
-        }
-        if (cancelled) return;
+        const active = docs.find(doc => doc.id === boot.activeId) ?? docs[0];
+        if (active && active.html === undefined) throw new Error("Could not load active document");
         filesRef.current = docs; activeIdRef.current = active?.id ?? "";
         setFiles(docs); setActiveId(active?.id ?? "");
         loadedIdRef.current = active?.id ?? "";
-        if (active) { setDocFromHtml(activeHtml ?? "<p></p>"); setDocTitle(active.name); }
+        if (active) { setDocFromHtml(active.html!); setDocTitle(active.name); }
         else { setDocFromHtml("<p></p>"); setDocTitle(""); openHome(false); }
         // Only stamp the URL when the visitor actually arrived via a deep link.
         // Writing it on a plain /pad visit would make the next reload look like
         // a deep link and skip the start screen.
-        if (deepLinked) syncUrlToDoc(active.id);
+        if (deepLinked) syncUrlToDoc(deepLinked.id);
         finishStartup();
-        const prefs = await prefsPromise;
+        const prefs = await getPreferences().catch(() => null);
         if (cancelled) return;
         if (prefs) applyPreferences(prefs);
         prefsLoadedRef.current = true;
       } else {
         // Signed out: arm the start screen again for the next sign-in.
         welcomedForRef.current = null;
-        const { list, active } = loadFiles();
-        const deepLinkId = takeDeepLinkId();
+        const { list, active, unrecognized, stored } = loadFiles();
+        unrecognizedGuestFilesRef.current = unrecognized;
         const deepLinked = deepLinkId ? list.find((f) => f.id === deepLinkId) : undefined;
         if (deepLinkId && !deepLinked) {
           toast.warning(tRef.current.toast.deepLinkMissing);
@@ -2943,7 +2933,7 @@ export default function Editor({
         try {
           const ruler = localStorage.getItem(RULER_KEY);
           if (ruler === "true" || ruler === "false") setShowRuler(ruler === "true");
-          localStorage.setItem(FILES_KEY, JSON.stringify(list));
+          if (!stored) localStorage.setItem(FILES_KEY, JSON.stringify(list));
           localStorage.setItem(ACTIVE_KEY, activeId);
         } catch {}
         finishStartup();
@@ -2952,7 +2942,7 @@ export default function Editor({
     })().catch(showStartupIssue).finally(() => window.clearTimeout(timeout));
     return cleanup;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authUser?.id, sessionPending]);
+  }, [authUser?.id, sessionPending, startupAttempt]);
 
   // Persist preferences to the user's metadata (signed-in only), debounced.
   useEffect(() => {
@@ -3687,34 +3677,24 @@ export default function Editor({
         <button type="button" onClick={showSectionLayout} className="shrink-0 underline underline-offset-2">{sectionLabels(locale).title}</button>
       </div>}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <div className="edtr-editor-workspace relative flex min-h-0 min-w-0 flex-1 flex-col" data-rulers-visible={showRuler && !focusMode ? "true" : undefined}>
-      {showRuler && !focusMode && (
+      <div className="edtr-editor-workspace relative flex min-h-0 min-w-0 flex-1 flex-col"
+        data-rulers-visible={showRuler && !focusMode ? "true" : undefined} data-document-loading={initialLoading ? "true" : undefined}>
+      {showRuler && !focusMode && (initialLoading ? <div className="edtr-ruler" aria-hidden="true" /> : (
         <Suspense fallback={<div className="edtr-ruler" aria-hidden="true" />}>
           <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} onHide={toggleRuler} />
         </Suspense>
-      )}
+      ))}
       <div
         ref={editorShellRef}
         className="editor-shell relative min-h-0 min-w-0"
         style={{ backgroundColor: paperBgColor, ["--shell-bg" as any]: paperBgColor }}
+        aria-busy={initialLoading}
       >
-        {/* Blank documents already look blank, so the shimmer only matters for
-            content that is still on its way; it clears the moment it lands. */}
         {initialLoading && (
-          <div
-            className="edtr-editor-loading absolute inset-0 z-10 flex justify-center pt-10"
-            style={{ backgroundColor: paperBgColor }}
-            aria-hidden="true"
-          >
-            <div
-              className="animate-pulse bg-white shadow-md dark:bg-[#262626]"
-              style={{ width: pageWidthPx * (zoomPercent / 100), height: "100%" }}
-            >
-              <div className="mx-auto mt-16 w-4/5 space-y-3">
-                <div className="h-4 w-2/3 rounded bg-gray-100 dark:bg-white/10" />
-                <div className="h-3 rounded bg-gray-100 dark:bg-white/10" />
-                <div className="h-3 rounded bg-gray-100 dark:bg-white/10" />
-                <div className="h-3 w-3/4 rounded bg-gray-100 dark:bg-white/10" />
+          <div className="edtr-editor-loading" aria-hidden="true">
+            <div className="edtr-editor-loading-paper" style={pageStyle}>
+              <div className="edtr-editor-loading-lines motion-safe:animate-pulse">
+                <span /><span /><span /><span />
               </div>
             </div>
           </div>
@@ -3729,7 +3709,12 @@ export default function Editor({
                 zh: "编辑器无法打开已保存的文档。已保存的数据未被重置。",
                 ar: "تعذّر فتح المستندات المحفوظة. لم تُعَد تهيئة بياناتك المحفوظة.",
               })[locale]}</p>
-              <button type="button" className="mt-3 rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={() => window.location.reload()}>
+              <button type="button" className="mt-3 rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={() => {
+                if (sessionPending) { window.location.reload(); return; }
+                setStartupIssue(false);
+                setInitialLoading(true);
+                setStartupAttempt(attempt => attempt + 1);
+              }}>
                 {({ en: "Reload editor", tr: "Editörü yeniden yükle", fr: "Recharger l’éditeur", zh: "重新加载编辑器", ar: "إعادة تحميل المحرر" })[locale]}
               </button>
             </div>
@@ -3737,20 +3722,7 @@ export default function Editor({
         )}
         <TableContextMenu viewRef={viewRef} onProperties={showTableProperties}>
           <div>
-            <div
-              className="pm-page"
-              ref={editorRef}
-              style={{
-                ["--page-margin" as any]: `${pageMarginCm}cm`,
-                ["--page-margin-top" as any]: `${pageMargins.top / 15}px`,
-                ["--page-margin-right" as any]: `${pageMargins.right / 15}px`,
-                ["--page-margin-bottom" as any]: `${pageMargins.bottom / 15}px`,
-                ["--page-margin-left" as any]: `${pageMargins.left / 15}px`,
-                ["--page-w" as any]: `${pageWidthPx}px`,
-                ["--page-h" as any]: `${pageHeightPx}px`,
-                ["zoom" as any]: zoomPercent / 100,
-              }}
-            />
+            <div className="pm-page" ref={editorRef} style={pageStyle} />
           </div>
         </TableContextMenu>
       </div>

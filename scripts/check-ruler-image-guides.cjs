@@ -68,7 +68,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       assert.deepEqual(await page.locator(".editor-shell").evaluate(el => {
         const style = getComputedStyle(el);
         return [style.paddingTop, style.paddingBottom];
-      }), ["0px", "0px"]);
+      }), ["12px", "0px"]);
       const bounds = await image.evaluate(img => {
         const host = img.closest(".pm-page");
         const sheet = host.getBoundingClientRect();

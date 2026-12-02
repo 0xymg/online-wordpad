@@ -233,9 +233,11 @@ body {
 
 /* ── Editor shell ── */
 .editor-shell {
+  --editor-padding-top: 40px;
+  --editor-padding-bottom: 60px;
   flex: 1;
   background: #f5f6f8;
-  padding: 40px 0 60px 0;
+  padding: var(--editor-padding-top) 0 var(--editor-padding-bottom);
   overflow-y: auto;
   /* Page spacers are replaced after measuring. They must not become browser
      scroll anchors and move the viewport independently of the caret. */
@@ -243,17 +245,26 @@ body {
 }
 
 /* Rulers sit outside the editor's scrolling content and share its viewport. */
-.edtr-editor-workspace { --edtr-ruler-gutter: 24px; }
+.edtr-editor-workspace { --edtr-ruler-gutter: 24px; --edtr-ruler-height: 26px; }
 .edtr-editor-workspace[data-rulers-visible="true"] > .editor-shell {
+  --editor-padding-top: 12px;
+  --editor-padding-bottom: 0px;
   margin-left: var(--edtr-ruler-gutter);
-  padding-block: 0;
 }
-.edtr-editor-workspace[data-rulers-visible="true"] .edtr-editor-loading { padding-top: 0; }
+.edtr-editor-workspace[data-rulers-visible="true"][data-document-loading="true"]::before {
+  content: "";
+  position: absolute;
+  inset: var(--edtr-ruler-height) auto 0 0;
+  width: var(--edtr-ruler-gutter);
+  background: var(--muted);
+  border-right: 1px solid var(--border);
+  pointer-events: none;
+}
 .edtr-ruler {
   position: relative;
   z-index: 12;
   flex: none;
-  height: 26px;
+  height: var(--edtr-ruler-height);
   background: var(--muted);
 }
 .edtr-ruler-corner {
@@ -339,7 +350,7 @@ body {
 @media print { .edtr-ruler, .pm-image-alignment-guides { display: none; } }
 
 /* ── A4 beyaz sayfa ── */
-.pm-page {
+.pm-page, .edtr-editor-loading-paper {
   --page-margin: 1cm;
   /* Orientation swaps these (landscape: 1123×794) — set inline from Editor. */
   --page-w: 794px;
@@ -359,6 +370,23 @@ body {
   /* Containing block for the first/last page numbers. */
   position: relative;
 }
+.edtr-editor-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  padding-top: var(--editor-padding-top);
+  overflow: clip;
+  background: inherit;
+}
+.edtr-editor-loading-lines { display: grid; gap: 11px; }
+.edtr-editor-loading-lines span {
+  display: block;
+  height: 11px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+.edtr-editor-loading-lines span:first-child { width: 65%; }
+.edtr-editor-loading-lines span:last-child { width: 75%; }
 
 /* ── Sayfa numaraları ── */
 /* Numbers sit inside a page-margin band: the middle ones ride in the pagination
@@ -969,7 +997,7 @@ body {
 /* ── Dark mode surfaces ── */
 .dark body { background: #141414; }
 .dark .editor-shell { background: #141414 !important; }
-.dark .pm-page {
+.dark .pm-page, .dark .edtr-editor-loading-paper {
   background: #262626;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 30px rgba(0, 0, 0, 0.6);
   /* The dark drop shadow is much softer/wider than the light one. */
