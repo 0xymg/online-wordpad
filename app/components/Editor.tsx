@@ -1,4 +1,5 @@
 "use client";
+import { typingCaretPlugin } from "@/lib/typing-caret";
 import { nativeKerningPlugin } from "@/lib/native-kerning";
 
 import { alignSelection, imageAlignment, setTextAlign as applyTextAlign } from "@/lib/editor-commands";
@@ -31,7 +32,7 @@ import "./section-markers.css";
 import { sectionLabels } from "@/lib/section-i18n";
 import { documentSections } from "@/lib/document-sections";
 import { MARGIN_PRESETS, marginPreset, setPageMargins, activeSection, requestedMargins, type PageMargins } from "@/lib/page-margins";
-import { paragraphStylePlugin, splitStyledParagraph } from "@/lib/paragraph-style-plugin";
+import { paragraphStylePlugin, splitTypingBlock } from "@/lib/paragraph-style-plugin";
 import { printPageStyle } from "@/lib/print-style";
 import { updateRunningNumbering } from "@/lib/running-content";
 import { wrapDocumentHtml, type DocumentLayout } from "@/lib/document-layout";
@@ -53,11 +54,12 @@ const HexColorInput = lazy(() =>
 // Heavy and rarely used — LazyCropper pulls in react-advanced-cropper AND its
 // stylesheet, so neither loads until the crop dialog opens.
 const Cropper = lazy(() => import("./LazyCropper"));
-import { history, undo, redo, closeHistory } from "prosemirror-history";
+import { documentHistory } from "@/lib/editor-history";
+import { undo, redo, closeHistory } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { baseKeymap, toggleMark, setBlockType, wrapIn } from "prosemirror-commands";
-import { wrapInList, splitListItem, liftListItem, sinkListItem } from "prosemirror-schema-list";
-import { inputRules, wrappingInputRule, textblockTypeInputRule, InputRule } from "prosemirror-inputrules";
+import { wrapInList, liftListItem, sinkListItem } from "prosemirror-schema-list";
+import { inputRules, wrappingInputRule, textblockTypeInputRule, InputRule, emDash, ellipsis, smartQuotes } from "prosemirror-inputrules";
 import { tableEditing, columnResizing, goToNextCell, isInTable, findTable, CellSelection, TableMap, TableView } from "prosemirror-tables";
 import { mySchema, sanitizeHref, normalizeIndent } from "./editor-schema";
 import MenuBar from "./MenuBar";
@@ -217,12 +219,13 @@ function setTextAlignCmd(align: "left" | "center" | "right" | "justify") {
 function parseHtmlToDoc(html: string): PMNode {
   return parseDocumentHtml(html, mySchema);
 }
-const editorHistory = history();
+
 
 function buildPlugins() {
   return [
     nativeKerningPlugin(),
-    editorHistory,
+    typingCaretPlugin(),
+    documentHistory(),
     documentModelPlugin(() => {
       const lang = document.documentElement.lang;
       toast.warning(sectionLabels(isLocale(lang) ? lang : "en").boundaryNesting);
@@ -288,25 +291,19 @@ function buildPlugins() {
         }
         return true;
       },
-      "Enter": (state,dispatch,view) => splitListItem(mySchema.nodes.list_item)(state,dispatch,view) || splitStyledParagraph(state,dispatch,view),
+      "Enter": splitTypingBlock,
     }),
     keymap(baseKeymap),
     inputRules({ rules: [
       wrappingInputRule(/^\s*([-*])\s$/,     mySchema.nodes.bullet_list),
       wrappingInputRule(/^(\d+)\.\s$/,       mySchema.nodes.ordered_list, m => ({ order: +m[1] })),
       textblockTypeInputRule(/^(#{1,6})\s$/, mySchema.nodes.heading, m => ({ level: m[1].length })),
-      // AutoCorrect (skipped inside code blocks). The last char of each match is
-      // the just-typed character; `replacedLen` counts the chars being replaced.
-      autoReplace(/--$/, "—", 2),
-      autoReplace(/\.\.\.$/, "…", 3),
-      autoReplace(/\(c\)$/i, "©", 3),
-      autoReplace(/\(r\)$/i, "®", 3),
-      autoReplace(/\(tm\)$/i, "™", 4),
-      // Smart quotes: opener needs leading whitespace/bracket context, closer is the fallback.
-      autoReplace(/(?:^|[\s{[(<'"‘“])"$/, "“", 1),
-      autoReplace(/"$/, "”", 1),
-      autoReplace(/(?:^|[\s{[(<'"‘“])'$/, "‘", 1),
-      autoReplace(/'$/, "’", 1),
+      emDash,
+      ellipsis,
+      new InputRule(/\(c\)$/i, "©"),
+      new InputRule(/\(r\)$/i, "®"),
+      new InputRule(/\(tm\)$/i, "™"),
+      ...smartQuotes,
       autoLinkRule(),
       variableRule(),
     ]}),
@@ -332,14 +329,6 @@ function variableRule(): InputRule {
   });
 }
 
-/** Replace the trailing `replacedLen` chars of the match with `replacement`. */
-function autoReplace(regex: RegExp, replacement: string, replacedLen: number): InputRule {
-  return new InputRule(regex, (state, _match, _start, end) => {
-    if (state.doc.resolve(end).parent.type === mySchema.nodes.code_block) return null;
-    return state.tr.insertText(replacement, end - (replacedLen - 1), end);
-  });
-}
-
 /** Typing a space after a URL turns the URL into a link. */
 function autoLinkRule(): InputRule {
   return new InputRule(/(?:^|\s)((?:https?:\/\/|www\.)[^\s]{3,})\s$/, (state, match, start, end) => {
@@ -353,7 +342,7 @@ function autoLinkRule(): InputRule {
     const linkMark = mySchema.marks.link;
     if (state.doc.rangeHasMark(urlStart, urlEnd, linkMark)) return null;
     return state.tr
-      .insertText(" ", end)
+      .insertText(" ", urlEnd, end)
       .addMark(urlStart, urlEnd, linkMark.create({ href, title: "" }))
       .removeStoredMark(linkMark);
   });
@@ -1601,8 +1590,10 @@ export default function Editor({
 
   // Selection type updates instantly (cheap); word/char counts are debounced so
   // large documents aren't re-scanned on every keystroke.
-  const refreshDocInfo = useCallback((state: EditorState) => {
-    setDocInfo((prev) => ({ ...prev, selectedType: prettySelectionType(state, tRef.current) }));
+  const refreshDocInfo = useCallback((state: EditorState, contentChanged = true) => {
+    const selectedType = prettySelectionType(state, tRef.current);
+    setDocInfo(prev => prev.selectedType === selectedType ? prev : { ...prev, selectedType });
+    if (!contentChanged) return;
     if (docInfoTimer.current) clearTimeout(docInfoTimer.current);
     docInfoTimer.current = setTimeout(() => {
       const v = viewRef.current;
@@ -1856,7 +1847,7 @@ export default function Editor({
       return false;
     }
     setDocumentLoadError(false);
-    v.setProps({ editable: () => true });
+    if (!v.editable) v.setProps({ editable: () => true });
     // Replace the content through a transaction rather than swapping in a fresh
     // EditorState. A new state means a new plugin set, which tears down and
     // rebuilds every plugin view — pagination then loses the measurement it had
@@ -1873,21 +1864,8 @@ export default function Editor({
     // Land the cursor inside the first text block, not on the doc node itself.
     tr.setSelection(TextSelection.near(tr.doc.resolve(0)));
     v.dispatch(tr);
-    const plugins = v.state.plugins;
-    v.updateState(v.state.reconfigure({ plugins: plugins.filter(plugin => plugin !== editorHistory) }).reconfigure({ plugins }));
-    const layout = doc.attrs.layout as DocumentLayout | null;
-    setDocumentLayout(layout);
-    if (layout) {
-      setPageMarginCm(Math.round(layout.margins.left / 1440 * 254) / 100);
-      setPageOrientation(layout.width > layout.height ? "landscape" : "portrait");
-      setPageNumbers(layout.pageNumbers ?? "off");
-      setPageNumberFormat(layout.pageNumberFormat ?? "plain");
-    }
-    refreshDocInfo(v.state);
     v.focus();
-    // Ask pagination to re-measure directly: after a full-document replacement
-    // its plugin view may have been rebuilt and miss this change, which would
-    // leave the page padded out to the previous document's height.
+    // Re-measure for the newly loaded page geometry.
     remeasurePagination(v);
     // Persist successful v0 migrations so opening again retains the allocated
     // identities even if the user does not type into the document.
@@ -1899,7 +1877,7 @@ export default function Editor({
       if (serializeDoc(openedDoc) !== html) save(v.state);
     }, 0));
     return true;
-  }, [refreshDocInfo, locale, save]);
+  }, [locale, save]);
 
   // Put a document's content into the editor. Guests (and already-visited
   // member docs) have html in the list and swap synchronously; a member doc
@@ -2735,8 +2713,9 @@ export default function Editor({
         return false;
       },
       dispatchTransaction(tr) {
+        const previousDoc = view.state.doc;
         const next = view.state.apply(tr);
-        const previousLayout = view.state.doc.attrs.layout;
+        const previousLayout = previousDoc.attrs.layout;
         view.updateState(next);
         if (next.doc.attrs.layout !== previousLayout) {
           const layout = next.doc.attrs.layout as DocumentLayout | null;
@@ -2752,7 +2731,7 @@ export default function Editor({
         if (imageLayersOpenRef.current) setImageLayersState(next);
         refreshSlashMenu(view);
         refreshImagePopover(view);
-        refreshDocInfo(next);
+        refreshDocInfo(next, previousDoc.content !== next.doc.content);
         if (tr.docChanged && !tr.getMeta("documentLoad")) {
           save(next);
           maybeAutoName(next);
@@ -2785,6 +2764,7 @@ export default function Editor({
       window.removeEventListener("pointerdown", resetEmptyBackspaces);
       noteHost?.removeEventListener("click", handlePageNote);
       noteHost?.removeEventListener("keydown", handlePageNote);
+      if (docInfoTimer.current) clearTimeout(docInfoTimer.current);
       view.destroy();
       // Clear the ref too: other effects dispatch through it, and dispatching
       // into a destroyed view throws inside updateState.

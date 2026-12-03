@@ -1,13 +1,10 @@
 "use client";
 
-import { useState, lazy, Suspense } from "react";
+import { useState, useRef, lazy, Suspense } from "react";
 
 // react-colorful ships only when a color popover is first opened.
 const HexColorPicker = lazy(() =>
   import("react-colorful").then((m) => ({ default: m.HexColorPicker }))
-);
-const HexColorInput = lazy(() =>
-  import("react-colorful").then((m) => ({ default: m.HexColorInput }))
 );
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -22,16 +19,23 @@ const PRESETS = [
 
 interface ColorPickerProps {
   color: string;
+  fallback: string;
+  onCommit: () => void;
   onChange: (color: string) => void;
   tip: string;
   icon: React.ReactNode;
 }
 
-export default function ColorPicker({ color, onChange, tip, icon }: ColorPickerProps) {
+export default function ColorPicker({ color, fallback, onChange, onCommit, tip, icon }: ColorPickerProps) {
   const [open, setOpen] = useState(false);
 
+  const [draft, setDraft] = useState<string | null>(null);
+  const committed = useRef(false);
+  const hex = /^#[0-9a-f]{6}$/i.test(color) ? color : "";
+  const finish = () => { committed.current = true; setOpen(false); };
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={next => { setDraft(null); setOpen(next); }}>
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
@@ -53,7 +57,7 @@ export default function ColorPicker({ color, onChange, tip, icon }: ColorPickerP
               {icon}
               <span
                 className="w-4 h-[3px] rounded-sm border border-black/10 mt-0.5"
-                style={{ background: color }}
+                style={{ background: color || "repeating-linear-gradient(45deg, transparent 0 2px, currentColor 2px 3px)" }}
               />
             </button>
           </PopoverTrigger>
@@ -66,12 +70,15 @@ export default function ColorPicker({ color, onChange, tip, icon }: ColorPickerP
         align="start"
         className="w-auto p-3 space-y-3"
         onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={event => {
+          if (committed.current) { event.preventDefault(); committed.current = false; onCommit(); }
+        }}
       >
         {/* react-colorful picker */}
         <Suspense fallback={<div className="rounded bg-muted" style={{ width: "200px", height: "160px" }} />}>
           <HexColorPicker
-            color={color}
-            onChange={onChange}
+            color={hex || fallback}
+            onChange={value => { setDraft(null); onChange(value); }}
             style={{ width: "200px", height: "160px" }}
           />
         </Suspense>
@@ -79,17 +86,29 @@ export default function ColorPicker({ color, onChange, tip, icon }: ColorPickerP
         {/* Hex input */}
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground font-mono">#</span>
-          <Suspense fallback={<div className="flex-1 h-7 rounded border border-input bg-background" />}>
-            <HexColorInput
-              color={color}
-              onChange={onChange}
-              prefixed={false}
-              className="flex-1 h-7 text-xs font-mono border border-input rounded px-2 bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase"
-            />
-          </Suspense>
+          <input
+            aria-label={tip + " (HEX)"}
+            spellCheck={false}
+            value={draft ?? hex.slice(1)}
+            placeholder={color && color !== "transparent" ? color : "—"}
+            onChange={event => {
+              const value = event.target.value.replace(/^#/, "");
+              if (!/^[0-9a-f]{0,6}$/i.test(value)) return;
+              setDraft(value);
+              if (value.length === 6) onChange("#" + value.toLowerCase());
+            }}
+            onKeyDown={event => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              const value = draft ?? hex.slice(1);
+              if (value.length === 3) onChange("#" + [...value].map(c => c + c).join("").toLowerCase());
+              if (value.length === 3 || value.length === 6) finish();
+            }}
+            className="flex-1 h-7 text-xs font-mono border border-input rounded px-2 bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase"
+          />
           <span
             className="w-7 h-7 rounded border border-input shrink-0"
-            style={{ background: color }}
+            style={{ background: color || "repeating-linear-gradient(45deg, transparent 0 2px, currentColor 2px 3px)" }}
           />
         </div>
 
@@ -101,8 +120,9 @@ export default function ColorPicker({ color, onChange, tip, icon }: ColorPickerP
               type="button"
               aria-label={`Color ${p}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onChange(p)}
-              className="w-5 h-5 rounded-sm border border-black/10 hover:scale-110 transition-transform shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-pressed={p === hex}
+              onClick={() => { onChange(p); finish(); }}
+              className="w-5 h-5 rounded-sm border border-black/10 aria-pressed:ring-2 aria-pressed:ring-ring hover:scale-110 transition-transform shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               style={{ background: p }}
               title={p}
             />

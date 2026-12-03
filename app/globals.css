@@ -1250,3 +1250,30 @@ kbd.hero-kbd {
 .pm-page [data-edtr-line-mode="atLeast"] [style*="font-size"] { line-height: normal; }
 
 .pm-page .ProseMirror { white-space: pre-wrap; }
+
+/* Only the focused editing surface previews a pending point size. */
+.edtr-typing-caret { display: none; }
+@media screen {
+  .ProseMirror:focus .edtr-empty-typing-block { font-size: var(--edtr-typing-size) !important; }
+  .ProseMirror:focus .edtr-pending-typing-block { caret-color: transparent; }
+  .ProseMirror:focus .edtr-typing-caret {
+    display: inline-block;
+    pointer-events: none;
+    width: 0;
+    height: 1em;
+    font-size: var(--edtr-typing-size);
+    vertical-align: -0.18em;
+    position: relative;
+  }
+  .ProseMirror:focus .edtr-typing-caret::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-start: 1px solid currentColor;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ProseMirror:focus .edtr-typing-caret::before { animation: edtr-caret-blink 1s step-end infinite; }
+  }
+}
+@keyframes edtr-caret-blink { 50% { opacity: 0; } }

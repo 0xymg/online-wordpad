@@ -1,8 +1,14 @@
+import type { Node as PMNode } from "prosemirror-model";
 import { Plugin, type Command } from "prosemirror-state";
-import { splitBlockAs } from "prosemirror-commands";
+import { splitListItemKeepMarks } from "prosemirror-schema-list";
+import { chainCommands, createParagraphNear, liftEmptyBlock, newlineInCode, splitBlockAs, splitBlockKeepMarks } from "prosemirror-commands";
 import { documentStyles,resolveStyle } from "./document-styles";
 import { effectiveParagraph, lineMetricFamily } from "./paragraph-format";
-export function paragraphStylePlugin(){return new Plugin({appendTransaction(transactions,_old,state){
+export function paragraphStylePlugin(){
+ // ProseMirror shares unchanged nodes between revisions. Imported paragraph
+ // properties may contain XML, so resolve their metric profile just once.
+ const checked = new WeakSet<PMNode>();
+ return new Plugin({appendTransaction(transactions,_old,state){
  let tr=state.tr;
  // ProseMirror reuses the paragraph DOM when only child marks change. Change
  // an internal attribute when the font profile changes so its CSS is redrawn.
@@ -13,10 +19,17 @@ export function paragraphStylePlugin(){return new Plugin({appendTransaction(tran
    // read-only boundary and could reset on the next canonical projection.
    if(node.attrs.noteOwnerId)return false;
    if(!["paragraph","heading"].includes(node.type.name))return;
+   if(checked.has(node))return false;
    const format=effectiveParagraph(node);
-   if(format.lineMode!=="multiple"||format.lineBasis!=="font")return;
-   const family=lineMetricFamily(node);
-   if(node.attrs.lineMetricFamily!==family)tr.setNodeMarkup(pos,undefined,{...node.attrs,lineMetricFamily:family});
+   if(format.lineMode==="multiple"&&format.lineBasis==="font"){
+    const family=lineMetricFamily(node);
+    if(node.attrs.lineMetricFamily!==family){
+     tr.setNodeMarkup(pos,undefined,{...node.attrs,lineMetricFamily:family});
+     return false;
+    }
+   }
+   checked.add(node);
+   return false;
   });
  }
  const parent=state.selection.$from.parent;
@@ -36,5 +49,17 @@ export const splitStyledParagraph:Command=(state,dispatch)=>{
  return splitBlockAs((node,atEnd)=>{
   if(node.type.name==="heading"&&atEnd){const style=resolveStyle(documentStyles(state.doc.attrs.layout),"Normal");return {type:state.schema.nodes.paragraph,attrs:{styleId:"Normal",styleText:style.text,styleParagraph:style.paragraph}};}
   return {type:node.type,attrs:{...node.attrs,...(!node.attrs.styleId ? {paragraphFormat:effectiveParagraph(node)} : {}),docxProperties:null}};
- })(state,dispatch);
+ })(state, dispatch && (tr => {
+  const next = tr.selection.$from.parent;
+  if (next.type === parent.type && next.attrs.styleId === parent.attrs.styleId) {
+   if (state.storedMarks) tr.setStoredMarks(state.storedMarks);
+   else if (state.selection.$from.parentOffset) tr.ensureMarks(state.selection.$from.marks());
+  }
+  dispatch(tr);
+ }));
 };
+
+export const splitTypingBlock: Command = chainCommands(
+ (state, dispatch, view) => splitListItemKeepMarks(state.schema.nodes.list_item)(state, dispatch, view),
+ splitStyledParagraph, newlineInCode, createParagraphNear, liftEmptyBlock, splitBlockKeepMarks,
+);

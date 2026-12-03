@@ -20,17 +20,17 @@ function bundle(file) {
   }
   modules[index] = { code, deps }; return index;
 }
-const entries = Object.fromEntries(Object.entries({ columnBreak: 'lib/column-break.ts', sectionColumns: 'lib/section-columns.ts', model: 'lib/document-model.ts', notes: 'lib/document-notes.ts', bibliography: 'lib/document-bibliography.ts', commands: 'lib/section-commands.ts', sections: 'lib/document-sections.ts', layout: 'lib/document-layout.ts', schema: 'app/components/editor-schema.ts', state: 'prosemirror-state', history: 'prosemirror-history', pm: 'prosemirror-model', list: 'prosemirror-schema-list' }).map(([key, file]) => [key, bundle(file.startsWith('lib/') || file.startsWith('app/') ? path.join(root, file) : require.resolve(file))]));
+const entries = Object.fromEntries(Object.entries({ documentHistory: 'lib/editor-history.ts', columnBreak: 'lib/column-break.ts', sectionColumns: 'lib/section-columns.ts', model: 'lib/document-model.ts', notes: 'lib/document-notes.ts', bibliography: 'lib/document-bibliography.ts', commands: 'lib/section-commands.ts', sections: 'lib/document-sections.ts', layout: 'lib/document-layout.ts', schema: 'app/components/editor-schema.ts', state: 'prosemirror-state', history: 'prosemirror-history', pm: 'prosemirror-model', list: 'prosemirror-schema-list' }).map(([key, file]) => [key, bundle(file.startsWith('lib/') || file.startsWith('app/') ? path.join(root, file) : require.resolve(file))]));
 const script = `window.__sections = (() => { const modules=${JSON.stringify(modules)},loaded={};function load(i){if(loaded[i])return loaded[i].exports;const module={exports:{}};loaded[i]=module;new Function('require','module','exports',modules[i].code)(name=>load(modules[i].deps[name]),module,module.exports);return module.exports;}return Object.fromEntries(Object.entries(${JSON.stringify(entries)}).map(([key,id])=>[key,load(id)]));})();`;
 (async () => {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   try {
     const page = await browser.newPage(); await page.goto(process.env.BASE_URL || 'http://localhost:3107'); await page.addScriptTag({ content: script });
     const result = await page.evaluate(() => {
-      const { columnBreak: B, sectionColumns: SC, model: M, notes: N, bibliography: BI, commands: C, sections: D, layout: L, schema: { mySchema: schema }, state: S, history: H, pm: P, list } = window.__sections;
+      const { documentHistory: {documentHistory}, columnBreak: B, sectionColumns: SC, model: M, notes: N, bibliography: BI, commands: C, sections: D, layout: L, schema: { mySchema: schema }, state: S, history: H, pm: P, list } = window.__sections;
       let checks = 0; const check = (condition, message) => { checks++; if (!condition) throw new Error(message); };
       const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
-      const create = html => S.EditorState.create({ doc: M.parseDocumentHtml(html, schema), plugins: [H.history(), M.documentModelPlugin()] });
+      const create = html => S.EditorState.create({ doc: M.parseDocumentHtml(html, schema), plugins: [documentHistory(), M.documentModelPlugin()] });
       const apply = (state,tr) => state.applyTransaction(tr).state;
       const withCursor = (state,pos) => apply(state,state.tr.setSelection(S.TextSelection.create(state.doc,pos)));
       const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -185,12 +185,11 @@ const script = `window.__sections = (() => { const modules=${JSON.stringify(modu
       bad.sections[badId].running={};bad.sections[badId].rawProperties=`<w:pPr xmlns:w="${W}"/>`;malformed=false;
       try{M.parseDocumentHtml(L.wrapDocumentHtml(output.innerHTML,reopened.attrs.layout,bad),schema);}catch(e){malformed=e.code==='invalid-model';}check(malformed,'malformed native section root rejected');
       let nested=create('<ul><li><p>LIST TEXT</p></li></ul>');nested=withCursor(nested,3);let noNested=false;try{C.insertDocumentSection(nested,'continuous');}catch(e){noNested=e.code==='unsupported-cursor';}check(noNested,'nested insert rejects intact');
-      // Loading a new document with a newly created history plugin cannot resurrect an old graph.
+      // Document switches keep plugin views alive and isolate both history stacks.
       let first=create('<p>OLD</p>');first=apply(first,first.tr.insertText(' EDIT',4));
-      const retained=first.plugins.filter(plugin=>!plugin.key.startsWith('history$'));
-      first=first.reconfigure({plugins:retained}); const loaded=M.parseDocumentHtml('<p>NEW</p>',schema);
-      first=apply(first,first.tr.replaceWith(0,first.doc.content.size,loaded.content).setDocAttribute('layout',loaded.attrs.layout).setDocAttribute('documentModel',loaded.attrs.documentModel).setMeta('addToHistory',false));
-      first=first.reconfigure({plugins:[...retained,H.history()]});check(H.undo(first)===false && first.doc.textContent==='NEW','reconfigured history isolates document loading');
+      const plugins=first.plugins, loaded=M.parseDocumentHtml('<p>NEW</p>',schema);
+      first=apply(first,first.tr.replaceWith(0,first.doc.content.size,loaded.content).setDocAttribute('layout',loaded.attrs.layout).setDocAttribute('documentModel',loaded.attrs.documentModel).setMeta('documentLoad',true).setMeta('addToHistory',false));
+      check(first.plugins===plugins && !H.undo(first) && !H.redo(first) && first.doc.textContent==='NEW','document switch resets undo/redo without replacing plugins');
       return {checks};
     });
     assert.ok(result.checks>=25); console.log(`PASS ${result.checks} model/command/browser-DOM checks: migration, IDs, native unknown attrs, index projections, split/remove/settings, undo, clipboard, future version and document history isolation.`);

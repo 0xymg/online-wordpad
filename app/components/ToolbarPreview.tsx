@@ -15,6 +15,8 @@ import { EditorState, Plugin, type Transaction } from "prosemirror-state";
 import { EditorView, Decoration, DecorationSet } from "prosemirror-view";
 import { history, undo, redo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
+import { splitTypingBlock } from "@/lib/paragraph-style-plugin";
+import { typingCaretPlugin } from "@/lib/typing-caret";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { wrapInList } from "prosemirror-schema-list";
 import Toolbar from "./Toolbar";
@@ -255,7 +257,9 @@ export default function ToolbarPreview() {
       schema: mySchema,
       plugins: [
         history(),
+        typingCaretPlugin(),
         keymap({
+          Enter: splitTypingBlock,
           "Mod-z": undo,
           "Mod-y": redo,
           "Mod-Shift-z": redo,

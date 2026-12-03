@@ -2,6 +2,7 @@
 
 import { applyDocumentStyle, documentStyles, BUILTIN_STYLES } from "@/lib/document-styles";
 import type { DocumentStyles } from "@/lib/paragraph-format";
+import { selectionFont, type MarkState } from "@/lib/selection-font";
 import { effectiveParagraph } from "@/lib/paragraph-format";
 import { uiText } from "@/lib/i18n/ui";
 import { resolvedAlignment } from "@/lib/text-direction";
@@ -98,7 +99,7 @@ const BTN = cn(
 );
 
 function TBtn({ onClick, active, disabled, tip, children }: {
-  onClick: () => void; active?: boolean; disabled?: boolean; tip: string; children: React.ReactNode;
+  onClick: () => void; active?: MarkState; disabled?: boolean; tip: string; children: React.ReactNode;
 }) {
   return (
     <Tooltip>
@@ -112,7 +113,7 @@ function TBtn({ onClick, active, disabled, tip, children }: {
           disabled={disabled}
           onMouseDown={(e) => e.preventDefault()}
           onClick={onClick}
-          className={cn(BTN, "disabled:opacity-40 disabled:cursor-default", active && "bg-accent text-accent-foreground")}
+          className={cn(BTN, "disabled:opacity-40 disabled:cursor-default", active === true && "bg-accent text-accent-foreground", active === "mixed" && "border border-dashed border-muted-foreground")}
         >
           {children}
         </button>
@@ -286,59 +287,31 @@ function Toolbar({
     value === "paragraph" ? t.toolbar.normal
       : value === "code_block" ? t.toolbar.code
       : t.toolbar.heading(Number(value[1]));
-  const [textColor, setTextColor] = useState("#000000");
-  const [bgColor,   setBgColor]   = useState("#ffff00");
-
   const cmd = (command: (state: EditorState, dispatch?: (tr: Transaction) => void) => boolean) => {
     const v = viewRef.current; if (!v) return;
     command(v.state, v.dispatch); v.focus();
   };
 
-  const isActive = (markName: string) => {
-    const v = viewRef.current; if (!v) return false;
-    const { from, $from, to, empty } = v.state.selection;
-    const mt = schema.marks[markName]; if (!mt) return false;
-    if (empty) return !!mt.isInSet(v.state.storedMarks || $from.marks());
-    return v.state.doc.rangeHasMark(from, to, mt);
+  const applyMark = (markName: string, attrs: Record<string, string>, focusEditor = true) => {
+    const v = viewRef.current;
+    if (!v?.editable) return;
+    const type = v.state.schema.marks[markName];
+    if (!type) return;
+    const { selection, tr } = v.state;
+    const mark = type.create(attrs);
+    if (selection.empty) {
+      if (!(selection instanceof TextSelection) || !selection.$from.parent.type.allowsMarkType(type)) return;
+      tr.addStoredMark(mark);
+    } else {
+      for (const { $from, $to } of selection.ranges) tr.addMark($from.pos, $to.pos, mark);
+    }
+    v.dispatch(tr);
+    if (focusEditor) v.focus();
   };
 
-  const applyMark = (markName: string, attrs: Record<string, string>) => {
-    const v = viewRef.current; if (!v) return;
-    const mt = schema.marks[markName]; if (!mt) return;
-    if (v.state.selection.empty) {
-      // Collapsed cursor: store the mark so it applies to whatever is typed next.
-      v.dispatch(v.state.tr.addStoredMark(mt.create(attrs)));
-      v.focus();
-      return;
-    }
-    const tr = v.state.tr;
-    v.state.selection.ranges.forEach(({ $from, $to }: any) => {
-      tr.removeMark($from.pos, $to.pos, mt);
-      tr.addMark($from.pos, $to.pos, mt.create(attrs));
-    });
-    v.dispatch(tr); v.focus();
-  };
-
-  // Attrs of the given mark at the cursor (or on the first marked text in the
-  // selection) — lets the font/size selects mirror where the cursor is.
-  const activeMarkAttrs = (markName: string): Record<string, string> | null => {
-    const v = viewRef.current; if (!v) return null;
-    const mt = schema.marks[markName]; if (!mt) return null;
-    const { empty, $from, from, to } = v.state.selection;
-    if (empty) {
-      const m = mt.isInSet(v.state.storedMarks || $from.marks());
-      return m ? m.attrs : null;
-    }
-    let attrs: Record<string, string> | null = null;
-    v.state.doc.nodesBetween(from, to, (node: any) => {
-      if (attrs) return false;
-      if (node.isText) {
-        const m = mt.isInSet(node.marks);
-        if (m) { attrs = m.attrs; return false; }
-      }
-      return true;
-    });
-    return attrs;
+  const returnToEditor = (event: Event) => {
+    event.preventDefault();
+    viewRef.current?.focus();
   };
 
   // Mirror the cursor's formatting in the selects/buttons. Recomputed per editor
@@ -348,7 +321,7 @@ function Toolbar({
   const DEFAULT_FONT = FONTS[0].value;
   const [styles,setStyles] = useState<DocumentStyles>(BUILTIN_STYLES);
   const [selectedStyle,setSelectedStyle] = useState("");
-  const [selFmt, setSelFmt] = useState({ fontFamily: DEFAULT_FONT, fontSize: "12", block: "paragraph", align: "left", image: false });
+  const [selFmt, setSelFmt] = useState({ fontFamily: DEFAULT_FONT, fontSize: "12", textColor: "#000000", bgColor: "transparent", strong: false as MarkState, em: false as MarkState, underline: false as MarkState, strikethrough: false as MarkState, block: "paragraph", align: "left", image: false });
   useEffect(() => {
     const v = viewRef.current; if (!v) return;
     const selection = v.state.selection;
@@ -358,8 +331,7 @@ function Toolbar({
     setStyles(documentStyles(v.state.doc.attrs.layout));
     setSelectedStyle(parent.attrs.styleId || "");
     setSelFmt({
-      fontFamily: activeMarkAttrs("fontFamily")?.family ?? DEFAULT_FONT,
-      fontSize: (activeMarkAttrs("fontSize")?.size ?? "12pt").replace("pt", ""),
+      ...selectionFont(v.state),
       block: parent.type === schema.nodes.heading ? `h${parent.attrs.level}`
         : parent.type === schema.nodes.code_block ? "code_block"
         : "paragraph",
@@ -450,9 +422,9 @@ function Toolbar({
               aria-label={t.toolbar.fontFamily}
               title={t.toolbar.fontFamily}
             >
-              <SelectValue placeholder={t.toolbar.fontPlaceholder} />
+              <SelectValue placeholder="—" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent onCloseAutoFocus={returnToEditor}>
               {!knownFont && currentFontFamily && (
                 <SelectItem value={currentFontFamily} className="text-xs">
                   <span style={{ fontFamily: currentFontFamily }}>{currentFontName}</span>
@@ -479,10 +451,10 @@ function Toolbar({
               aria-label={t.toolbar.fontSize}
               title={t.toolbar.fontSize}
             >
-              <SelectValue />
+              <SelectValue placeholder="—" />
             </SelectTrigger>
-            <SelectContent>
-              {!FONT_SIZES.includes(currentFontSize) && (
+            <SelectContent onCloseAutoFocus={returnToEditor}>
+              {currentFontSize && !FONT_SIZES.includes(currentFontSize) && (
                 <SelectItem value={currentFontSize} className="text-xs">{currentFontSize}</SelectItem>
               )}
               {FONT_SIZES.map((s) => (
@@ -490,15 +462,15 @@ function Toolbar({
               ))}
             </SelectContent>
           </Select>
-          <ColorPicker color={bgColor}   onChange={(c) => { setBgColor(c);   applyMark("bgColor",   { color: c }); }} tip={t.toolbar.highlightColor} icon={<Highlighter size={compact ? SZ_MD_COMPACT : SZ_MD} />} />
+          <ColorPicker color={selFmt.bgColor} fallback="#ffff00" onCommit={() => viewRef.current?.focus()} onChange={color => applyMark("bgColor", { color }, false)} tip={t.toolbar.highlightColor} icon={<Highlighter size={compact ? SZ_MD_COMPACT : SZ_MD} />} />
         </Row>
         {/* Row 2: B I U S + text color */}
         <Row between>
-          <TBtn onClick={() => cmd(toggleMark(schema.marks.strong))}        active={isActive("strong")}        tip={`${t.format.bold} (Ctrl+B)`}>      <TextB size={sz} weight="bold" /></TBtn>
-          <TBtn onClick={() => cmd(toggleMark(schema.marks.em))}            active={isActive("em")}            tip={`${t.format.italic} (Ctrl+I)`}>    <TextItalic size={sz} /></TBtn>
-          <TBtn onClick={() => cmd(toggleMark(schema.marks.underline))}     active={isActive("underline")}     tip={`${t.format.underline} (Ctrl+U)`}> <TextUnderline size={sz} /></TBtn>
-          <TBtn onClick={() => cmd(toggleMark(schema.marks.strikethrough))} active={isActive("strikethrough")} tip={t.format.strikethrough}>       <TextStrikethrough size={sz} /></TBtn>
-          <ColorPicker color={textColor} onChange={(c) => { setTextColor(c); applyMark("textColor", { color: c }); }} tip={t.toolbar.textColor}      icon={<TextT size={compact ? SZ_MD_COMPACT : SZ_MD} />} />
+          <TBtn onClick={() => cmd(toggleMark(schema.marks.strong))}        active={selFmt.strong}        tip={`${t.format.bold} (Ctrl+B)`}>      <TextB size={sz} weight="bold" /></TBtn>
+          <TBtn onClick={() => cmd(toggleMark(schema.marks.em))}            active={selFmt.em}            tip={`${t.format.italic} (Ctrl+I)`}>    <TextItalic size={sz} /></TBtn>
+          <TBtn onClick={() => cmd(toggleMark(schema.marks.underline))}     active={selFmt.underline}     tip={`${t.format.underline} (Ctrl+U)`}> <TextUnderline size={sz} /></TBtn>
+          <TBtn onClick={() => cmd(toggleMark(schema.marks.strikethrough))} active={selFmt.strikethrough} tip={t.format.strikethrough}>       <TextStrikethrough size={sz} /></TBtn>
+          <ColorPicker color={selFmt.textColor} fallback="#000000" onCommit={() => viewRef.current?.focus()} onChange={color => applyMark("textColor", { color }, false)} tip={t.toolbar.textColor}      icon={<TextT size={compact ? SZ_MD_COMPACT : SZ_MD} />} />
         </Row>
       </Group>
 
@@ -525,7 +497,7 @@ function Toolbar({
             >
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent onCloseAutoFocus={returnToEditor}>
               {Object.entries(styles).map(([id,style])=><SelectItem key={id} value={`style:${id}`} className="text-xs">{style.name}</SelectItem>)}
               <SelectItem value="code_block" className="text-xs">{blockLabel("code_block")}</SelectItem>
             </SelectContent>
