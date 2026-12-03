@@ -10,13 +10,14 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage({ searchParams }: {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{ error?: string | string[]; next?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
   const oauthError = Array.isArray(error) ? error[error.length - 1] : error;
   return (
     <AuthPageClient
       initialMode="login"
+      destination={next === "accounts" ? "/accounts" : "/pad"}
       googleEnabled={googleEnabled}
       oauthError={oauthError}
     />

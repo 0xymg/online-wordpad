@@ -1,5 +1,6 @@
 "use client";
 
+import AccountMenu from "./AccountMenu";
 import BrandCredit from "./BrandCredit";
 import { useEffect, useRef, useState } from "react";
 import { FileText, Plus, UploadSimple, X, SignIn, LinkSimple, Trash, CircleNotch, CaretLeft, CaretRight, DownloadSimple, MagnifyingGlass } from "./icons";
@@ -12,7 +13,7 @@ interface WelcomeScreenProps {
   open: boolean;
   onClose: () => void;
   isAuthed: boolean;
-  userName?: string | null;
+  user: { name: string; email: string; initials: string } | null;
   files: WelcomeFile[];
   activeId: string;
   onNewDocument: () => void;
@@ -34,9 +35,8 @@ interface WelcomeScreenProps {
   /** Shareable/bookmarkable URL for a document, used as the row's href. */
   docHref: (id: string) => string;
   onSignIn: () => void;
-  /** Opens the account-settings dialog (signed-in users only). */
-  onOpenProfile?: () => void;
-  userEmail?: string | null;
+  onOpenProfile: () => Promise<void>;
+  onLogout: () => Promise<void>;
   /** True while the auth session is still resolving — show placeholders
       instead of guessing "guest" (matters on a direct /welcome visit). */
   sessionLoading?: boolean;
@@ -207,10 +207,10 @@ function DocRowSkeleton() {
 }
 
 export default function WelcomeScreen({
-  open, onClose, isAuthed, userName, files, activeId,
+  open, onClose, isAuthed, user, files, activeId,
   onNewDocument, onOpenFile, onPickTemplate, onOpenDocument, onCopyLink, onDeleteDocument,
   onDownloadDocument, onDownloadDocuments, onDeleteDocuments, bulkBusy = false,
-  docHref, onSignIn, onOpenProfile, userEmail, deletingIds = [], loading = false, sessionLoading = false,
+  docHref, onSignIn, onOpenProfile, onLogout, deletingIds = [], loading = false, sessionLoading = false,
 }: WelcomeScreenProps) {
   const t = useT();
   const { locale } = useLocale();
@@ -306,14 +306,14 @@ export default function WelcomeScreen({
 
   useEffect(() => {
     if (!open || !canClose) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, canClose]);
 
   if (!visible) return null;
 
-  const firstName = (userName || "").trim().split(/\s+/)[0] || null;
+  const firstName = (user?.name || "").trim().split(/\s+/)[0] || null;
 
   // Opening a document from here always closes the screen behind it.
   const rowProps = {
@@ -374,24 +374,8 @@ export default function WelcomeScreen({
               <div className="h-9 w-9 bg-accent" />
             </div>
           )}
-          {!sessionLoading && isAuthed && onOpenProfile && (
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              title={t.profile.title}
-              className="flex shrink-0 items-center gap-2.5 border border-transparent px-2.5 py-1.5 transition-colors hover:border-border hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-            >
-              {/* Name and email read first, avatar closes the row on the right */}
-              <span className="flex min-w-0 flex-col items-end text-end">
-                <span className="max-w-[220px] truncate text-sm font-medium">{userName}</span>
-                {userEmail && (
-                  <span className="max-w-[220px] truncate text-xs text-muted-foreground">{userEmail}</span>
-                )}
-              </span>
-              <span className="flex h-9 w-9 select-none items-center justify-center bg-primary text-[11px] font-semibold text-primary-foreground">
-                {(userName || "").trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase() || "?"}
-              </span>
-            </button>
+          {!sessionLoading && user && (
+            <AccountMenu expanded user={user} onOpenProfile={onOpenProfile} onLogout={onLogout} />
           )}
 
         </div>

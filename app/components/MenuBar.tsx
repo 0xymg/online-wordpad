@@ -33,12 +33,12 @@ import {
   mergeCells, splitCell, toggleHeaderRow, toggleHeaderColumn,
 } from "prosemirror-tables";
 import { setTextAlign, adjustIndent } from "@/lib/editor-commands";
-import { SignIn, SignOut, House, PencilSimple, UserCircle, Check } from "./icons";
+import { SignIn, House, PencilSimple, Check } from "./icons";
 import { toast } from "./toast";
 import { MARGIN_PRESETS } from "@/lib/page-margins";
 import { useT, useLocale } from "./I18nProvider";
 import { LOCALES, LOCALE_NAMES, LOCALE_TAGS } from "@/lib/i18n";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import AccountMenu from "./AccountMenu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getTemplates } from "@/lib/templates";
 import { DATE_FORMATS, formatDate } from "@/lib/doc-variables";
@@ -129,10 +129,10 @@ interface MenuBarProps {
   onPageNumberFormatChange: (format: "plain" | "of") => void;
   isDark: boolean;
   onToggleDark: () => void;
-  user: { name: string; email?: string; initials: string } | null;
+  user: { name: string; email: string; initials: string } | null;
   onLogin: () => void;
-  onLogout: () => void;
-  onOpenProfile: () => void;
+  onLogout: () => Promise<void>;
+  onOpenProfile: () => Promise<void>;
 }
 
 const TEXT_COLORS = ["#000000", "#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#2563eb", "#7c3aed", "#6b7280"];
@@ -350,41 +350,7 @@ function MenuBar({
             </SelectContent>
           </Select>
           {user ? (
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  title={user.name}
-                  aria-label={t.header.account}
-                  className="flex h-6 w-6 select-none items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground"
-                >
-                  {user.initials}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="end" sideOffset={6} className="w-56 p-1">
-                <div className="px-2 py-1.5">
-                  <div className="truncate text-sm font-medium">{user.name}</div>
-                  {user.email && (
-                    <div className="truncate text-[11px] text-muted-foreground">{user.email}</div>
-                  )}
-                </div>
-                <div className="my-1 h-px bg-border" />
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
-                >
-                  <UserCircle size={15} /> {t.profile.title}
-                </button>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
-                >
-                  <SignOut size={15} /> {t.header.logOut}
-                </button>
-              </PopoverContent>
-            </Popover>
+            <AccountMenu user={user} onOpenProfile={onOpenProfile} onLogout={onLogout} />
           ) : (
             <button
               type="button"

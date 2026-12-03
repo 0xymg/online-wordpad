@@ -115,7 +115,6 @@ const TextBoxDialog = lazy(() => import("./TextBoxDialog"));
 const ParagraphDialog = lazy(() => import("./ParagraphDialog"));
 const StylesDialog = lazy(() => import("./StylesDialog"));
 const TablePropertiesDialog = lazy(() => import("./TablePropertiesDialog"));
-const ProfileDialog = lazy(() => import("./ProfileDialog"));
 import { toast, Toaster } from "./toast";
 import { useAskDialogs } from "./AskDialogs";
 import { uiText } from "@/lib/i18n/ui";
@@ -202,12 +201,6 @@ const CM_TO_PX = 96 / 2.54;
 const pageLayoutConfig: PageLayoutConfig = {
   pageHeightPx: 1123, marginPx: CM_TO_PX * 2.54, pageNumbers: "off", pageNumberFormat: "plain",
 };
-
-/* How long the account dialog's close animation runs. Declared here rather
-   than imported from ProfileDialog, which is lazy — a static import for one
-   number would pull the whole chunk into the initial bundle. Must match
-   .dialog-panel-out / .dialog-overlay-out in globals.css. */
-const PROFILE_EXIT_MS = 180;
 
 /** Filename for the bulk "download selected" archive. */
 const ZIP_NAME = "edtrdocs-documents.zip";
@@ -1197,15 +1190,6 @@ export default function Editor({
   const loadedIdRef = useRef<string>("");
   const htmlFetchRef = useRef<{ id: string; controller: AbortController } | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  // Kept mounted for the length of the exit animation after `profileOpen`
-  // flips off — the dialog is lazy, so unmounting it immediately would cut the
-  // close animation off at the first frame.
-  const [profileMounted, setProfileMounted] = useState(false);
-  const [hasPassword, setHasPassword] = useState(false);
-  // The account's sign-in methods are fetched when the dialog opens; until they
-  // land the password section would guess wrong, so it shows a skeleton.
-  const [accountsLoading, setAccountsLoading] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(initialHome);
   // Documents whose server-side deletion is in flight (welcome-screen rows).
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
@@ -1224,8 +1208,7 @@ export default function Editor({
   const isAuthedRef = useRef(false);
   const prefsLoadedRef = useRef(false);
   const prefsErrorShownRef = useRef(false);
-  // Referentially stable across renders so the memoized MenuBar (and
-  // ProfileDialog) only re-render when the account itself changes.
+  // Keep the account prop stable while editing.
   const user = useMemo(() => authUser
     ? {
         name: authUser.name || authUser.email,
@@ -1677,6 +1660,7 @@ export default function Editor({
 
   // Persist one document's current editor state (id captured at schedule time,
   // so a pending save can never write into a different document after a switch).
+  const pendingCloudWrite = useRef<Promise<boolean> | null>(null);
   const persistDoc = useCallback((id: string, state: EditorState) => {
     if (!id) return;
     const html = serializeDoc(state.doc);
@@ -1686,9 +1670,16 @@ export default function Editor({
     setFiles(list);
     if (isAuthedRef.current) {
       setSaveStatus("saving");
-      updateDocument(id, html)
-        .then(() => setSaveStatus("saved"))
-        .catch(() => setSaveStatus("error"));
+      pendingCloudWrite.current = updateDocument(id, html).then(
+        () => { setSaveStatus("saved"); return true; },
+        () => {
+          if (loadedIdRef.current === id && viewRef.current?.state.doc === state.doc && !pendingSaveRef.current) {
+            pendingSaveRef.current = { id, state };
+          }
+          setSaveStatus("error");
+          return false;
+        },
+      );
     } else {
       try {
         localStorage.setItem(FILES_KEY, JSON.stringify([...list, ...unrecognizedGuestFilesRef.current]));
@@ -2401,43 +2392,26 @@ export default function Editor({
     v.focus();
   }, []);
 
+  const prepareAccountAction = useCallback(async () => {
+    flushSave();
+    const saved = await pendingCloudWrite.current;
+    if (saved === false) throw new Error(tRef.current.status.notSavedConnection);
+  }, [flushSave]);
+
   const logout = useCallback(async () => {
-    await authClient.signOut();
-    prefsLoadedRef.current = false;
-  }, []);
+    await prepareAccountAction();
+    const { error } = await authClient.signOut();
+    if (error) throw new Error(error.message);
+    window.location.replace("/pad");
+  }, [prepareAccountAction]);
 
-  // Which credentials the account actually has decides what the profile dialog
-  // can offer: a Google-only user has no current password to confirm against.
   const openProfile = useCallback(async () => {
-    setProfileMounted(true);
-    setProfileOpen(true);
-    setAccountsLoading(true);
-    try {
-      const { data } = await authClient.listAccounts();
-      setHasPassword(!!data?.some((a) => a.providerId === "credential"));
-    } catch {
-      setHasPassword(false);
-    } finally {
-      setAccountsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (profileOpen || !profileMounted) return;
-    const timer = setTimeout(() => setProfileMounted(false), PROFILE_EXIT_MS);
-    return () => clearTimeout(timer);
-  }, [profileOpen, profileMounted]);
-
-  // The account and every document behind it are gone — reload into the guest
-  // experience rather than leaving a dead session in memory.
-  const onAccountDeleted = useCallback(() => {
-    prefsLoadedRef.current = false;
-    window.location.href = "/";
-  }, []);
+    await prepareAccountAction();
+    window.location.assign("/accounts");
+  }, [prepareAccountAction]);
 
   const openAuth = useCallback(() => setAuthOpen(true), []);
   const closeAuth = useCallback(() => setAuthOpen(false), []);
-  const closeProfile = useCallback(() => setProfileOpen(false), []);
 
   // ── Stable handlers for the memoized MenuBar ───────────────────────────────
   // Every prop MenuBar receives must keep its identity across keystrokes, or
@@ -4307,23 +4281,11 @@ export default function Editor({
           <AuthModal open={authOpen} onClose={closeAuth} googleEnabled={googleEnabled} />
         </Suspense>
       )}
-      {profileMounted && (
-        <Suspense fallback={null}>
-          <ProfileDialog
-            open={profileOpen}
-            onClose={closeProfile}
-            loading={accountsLoading}
-            user={user}
-            hasPassword={hasPassword}
-            onDeleted={onAccountDeleted}
-          />
-        </Suspense>
-      )}
       <WelcomeScreen
         open={welcomeOpen}
         onClose={closeHome}
         isAuthed={isAuthed}
-        userName={authUser?.name || null}
+        user={user}
         files={files.map((f) => ({ id: f.id, name: f.name, folder: f.folder }))}
         activeId={activeId}
         onNewDocument={createFile}
@@ -4341,7 +4303,7 @@ export default function Editor({
         docHref={docUrl}
         onSignIn={openAuth}
         onOpenProfile={openProfile}
-        userEmail={authUser?.email || null}
+        onLogout={logout}
         sessionLoading={sessionPending}
       />
       {askDialogs}

@@ -1,94 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { X, CircleNotch, Warning } from "./icons";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CircleNotch, SignOut, Warning } from "./icons";
 import { authClient } from "@/lib/auth-client";
 import { useT } from "./I18nProvider";
-import { toast } from "./toast";
+import { toast, Toaster } from "./toast";
 
-interface ProfileDialogProps {
-  open: boolean;
-  onClose: () => void;
-  /** True while the account details behind the dialog are still being fetched. */
-  loading?: boolean;
-  user: { name: string; email: string; initials: string; emailVerified: boolean } | null;
-  /** True when the account was created with a password (Google-only users have none). */
+interface AccountSettingsProps {
+  user: { name: string; email: string; emailVerified: boolean };
   hasPassword: boolean;
-  onDeleted: () => void;
 }
 
 const INPUT =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-ring";
 const SECTION = "border-t border-border pt-5";
-/** Placeholder block, sized to whatever it stands in for. */
-function Bar({ className }: { className: string }) {
-  return <div className={`bg-accent ${className}`} />;
-}
-
-/* Mirrors the real body's rhythm — two labelled fields and a button, then the
-   password section — so nothing jumps when the content arrives. */
-function BodySkeleton() {
-  return (
-    <div className="animate-pulse space-y-3" aria-hidden="true">
-      <div className="space-y-1">
-        <Bar className="h-3 w-16" />
-        <Bar className="h-9 w-full" />
-      </div>
-      <div className="space-y-1">
-        <Bar className="h-3 w-20" />
-        <Bar className="h-9 w-full" />
-      </div>
-      <Bar className="h-9 w-20" />
-      <div className="mt-6 space-y-3 border-t border-border pt-5">
-        <Bar className="h-4 w-28" />
-        <Bar className="h-9 w-full" />
-        <Bar className="h-9 w-full" />
-        <Bar className="h-9 w-36" />
-      </div>
-    </div>
-  );
-}
-
-/**
- * Account settings: profile fields, password, and account deletion.
- * Each section submits on its own so a failure in one does not discard the others.
- */
-export default function ProfileDialog({ open, onClose, loading = false, user, hasPassword, onDeleted }: ProfileDialogProps) {
+export default function AccountSettings({ user, hasPassword }: AccountSettingsProps) {
   const t = useT();
-  const [name, setName] = useState(user?.name ?? "");
-  const [email, setEmail] = useState(user?.email ?? "");
+  const router = useRouter();
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [busy, setBusy] = useState<"profile" | "password" | "delete" | null>(null);
-
-  // Reopening should show what is stored, not whatever was half-typed last time.
-  useEffect(() => {
-    if (!open) return;
-    setName(user?.name ?? "");
-    setEmail(user?.email ?? "");
-    setCurrentPassword("");
-    setNewPassword("");
-    setDeletePassword("");
-    setConfirmDelete(false);
-  }, [open, user?.name, user?.email]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  const pending = loading || !user;
+  const [busy, setBusy] = useState<"profile" | "password" | "delete" | "logout" | null>(null);
 
   const errText = (e: unknown, fallback: string) =>
     (e instanceof Error && e.message) || fallback;
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
     setBusy("profile");
     try {
       const cleanName = name.trim();
@@ -98,13 +41,14 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
       }
       const cleanEmail = email.trim().toLowerCase();
       if (cleanEmail && cleanEmail !== user.email) {
-        const { error } = await authClient.changeEmail({ newEmail: cleanEmail, callbackURL: "/pad" });
+        const { error } = await authClient.changeEmail({ newEmail: cleanEmail, callbackURL: "/accounts" });
         if (error) throw new Error(error.message);
         // A verified address only changes once the link in the new inbox is used.
         toast.success(user.emailVerified ? t.profile.emailPending : t.profile.saved);
       } else {
         toast.success(t.profile.saved);
       }
+      router.refresh();
     } catch (err) {
       toast.error(errText(err, t.profile.saveFailed));
     } finally {
@@ -114,7 +58,6 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
 
   const savePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
     setBusy("password");
     try {
       if (hasPassword) {
@@ -144,7 +87,6 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
   };
 
   const deleteAccount = async () => {
-    if (!user) return;
     setBusy("delete");
     try {
       const { error } = await authClient.deleteUser(
@@ -152,8 +94,7 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
       );
       if (error) throw new Error(error.message);
       toast.success(t.profile.accountDeleted);
-      onDeleted();
-      onClose();
+      window.location.replace("/");
     } catch (err) {
       toast.error(errText(err, t.profile.deleteFailed));
     } finally {
@@ -161,57 +102,38 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
     }
   };
 
+  async function logout() {
+    setBusy("logout");
+    try {
+      const { error } = await authClient.signOut();
+      if (error) throw new Error(error.message);
+      window.location.replace("/pad");
+    } catch (error) {
+      toast.error(errText(error, t.auth.errGeneric));
+      setBusy(null);
+    }
+  }
+
   return (
-    <div
-      className={`fixed inset-0 z-[1450] flex items-start justify-center overflow-y-auto bg-black/40 p-4 py-10 ${
-        open ? "dialog-overlay-in" : "dialog-overlay-out"
-      }`}
-      onMouseDown={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.profile.title}
-    >
-      <div
-        className={`w-full max-w-2xl rounded-xl border border-border bg-background p-6 shadow-2xl ${
-          open ? "dialog-panel-in" : "dialog-panel-out"
-        }`}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        {/* Title, rule, then who the account belongs to */}
-        <div className="flex items-start justify-between gap-4">
-          {/* Same serif treatment as the start screen's greeting */}
-          <h2 className="font-serif text-2xl font-normal tracking-tight">{t.profile.title}</h2>
-          <button type="button" onClick={onClose} aria-label={t.dialog.close} className="-mr-1 shrink-0 rounded p-1 hover:bg-accent">
-            <X size={16} />
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="welcome-classic-header border-b border-border">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
+          <Link href="/" className="font-brand font-bold">EDTR <span className="text-sm text-muted-foreground">DOCS</span></Link>
+          <Link href="/pad" className="text-sm font-medium hover:underline">{t.landing.openEditor}</Link>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-2xl px-5 py-8 sm:py-12">
+        <h1 className="font-serif text-3xl tracking-tight">{t.profile.title}</h1>
+        <div className="my-6 flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{user.name}</p>
+            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+          </div>
+          <button type="button" onClick={logout} disabled={busy !== null}
+            className="flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-accent disabled:opacity-60">
+            <SignOut size={16} /> {t.header.logOut}
           </button>
         </div>
-
-        <div className="mt-4 mb-5 flex items-center gap-3 border-t border-border pt-5">
-          {user ? (
-            <div className="flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-              {user.initials}
-            </div>
-          ) : (
-            <div className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden="true" />
-          )}
-          <div className="min-w-0 flex-1">
-            {user ? (
-              <>
-                <p className="truncate text-sm font-medium">{user.name}</p>
-                <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-              </>
-            ) : (
-              <div className="animate-pulse space-y-1.5" aria-hidden="true">
-                <Bar className="h-3.5 w-32 max-w-full" />
-                <Bar className="h-3 w-44 max-w-full" />
-              </div>
-            )}
-          </div>
-        </div>
-
-        {pending ? <BodySkeleton /> : (
-        <>
-
         {/* Profile */}
         <form onSubmit={saveProfile} className="space-y-3">
           <div className="space-y-1">
@@ -235,7 +157,7 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
 
         {/* Password */}
         <form onSubmit={savePassword} className={`mt-6 space-y-3 ${SECTION}`}>
-          <h3 className="text-sm font-medium">{t.profile.passwordTitle}</h3>
+          <h2 className="text-sm font-medium">{t.profile.passwordTitle}</h2>
           {hasPassword ? (
             <>
               <input
@@ -273,9 +195,9 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
 
         {/* Danger zone */}
         <div className={`mt-6 ${SECTION}`}>
-          <h3 className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+          <h2 className="flex items-center gap-1.5 text-sm font-medium text-destructive">
             <Warning size={15} weight="fill" /> {t.profile.dangerZone}
-          </h3>
+          </h2>
           <p className="mt-1 text-xs text-muted-foreground">{t.profile.deleteWarning}</p>
           {!confirmDelete ? (
             <button
@@ -319,9 +241,8 @@ export default function ProfileDialog({ open, onClose, loading = false, user, ha
             </div>
           )}
         </div>
-        </>
-        )}
-      </div>
+      </main>
+      <Toaster />
     </div>
   );
 }

@@ -17,10 +17,12 @@ import { useSession } from "@/lib/auth-client";
  */
 export default function AuthPageClient({
   initialMode,
+  destination = "/pad",
   googleEnabled = false,
   oauthError,
 }: {
   initialMode: AuthMode;
+  destination?: "/pad" | "/accounts";
   googleEnabled?: boolean;
   /** Better Auth's ?error=<code> from a Google round trip that came back failed. */
   oauthError?: string;
@@ -33,15 +35,15 @@ export default function AuthPageClient({
 
   // Already signed in? There is nothing to do here.
   useEffect(() => {
-    if (!isPending && session?.user) router.replace("/pad");
-  }, [isPending, session, router]);
+    if (!isPending && session?.user) router.replace(destination);
+  }, [isPending, session, router, destination]);
 
   // Keep the URL in step with the form so a refresh or a shared link lands on
   // the same screen.
   const changeMode = (next: AuthMode) => {
     setMode(next);
     const path = next === "signup" ? "/signup" : "/login";
-    window.history.replaceState(null, "", path);
+    window.history.replaceState(null, "", destination === "/accounts" ? path + "?next=accounts" : path);
   };
 
   return (
@@ -84,7 +86,8 @@ export default function AuthPageClient({
           <AuthForm
             mode={mode}
             onModeChange={changeMode}
-            onSuccess={() => router.push("/pad")}
+            onSuccess={() => router.replace(destination)}
+            callbackURL={destination}
             googleEnabled={googleEnabled}
             initialError={oauthError ? oauthErrorMessage(t, oauthError) : null}
           />
