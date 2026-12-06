@@ -1,0 +1,2248 @@
+{
+  "commit": "5629f9c",
+  "dirty": false,
+  "generatedAt": "2026-12-06T23:30:29.053Z",
+  "node": "v22.23.5",
+  "browser": "Google Chrome 158.0.8127.108",
+  "repeat": 2,
+  "timeoutSeconds": 300,
+  "rule": "Compare only against a summary made with the same browser build; otherwise re-run the baseline at its commit with the current browser first.",
+  "counts": {
+    "unstable": 5,
+    "pass": 142,
+    "environment": 1,
+    "fail": 19,
+    "not-run": 1
+  },
+  "results": {
+    "check-about.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 31616,
+          "tail": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('menuitem', { name: 'About EDTRDocs', exact: true })\n\n    at <repo>/scripts/check-about.cjs:7:137 {\n  log: [\n    \"  - waiting for getByRole('menuitem', { name: 'About EDTRDocs', exact: true })\"\n  ],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "pass",
+          "durationMs": 2202
+        }
+      ],
+      "status": "unstable"
+    },
+    "check-authored-line-spacing.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 9261
+        },
+        {
+          "status": "pass",
+          "durationMs": 6849
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-browser.cjs": {
+      "runs": [
+        {
+          "status": "environment",
+          "durationMs": 892,
+          "tail": "╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝\n    at <repo>/scripts/check-bibliography-browser.cjs:4:41\n    at Object.<anonymous> (<repo>/scripts/check-bibliography-browser.cjs:4:1921) {\n  log: [],\n  name: 'Error'\n}\n\nNode.js v22.23.5"
+        },
+        {
+          "status": "environment",
+          "durationMs": 240,
+          "tail": "╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝\n    at <repo>/scripts/check-bibliography-browser.cjs:4:41\n    at Object.<anonymous> (<repo>/scripts/check-bibliography-browser.cjs:4:1921) {\n  log: [],\n  name: 'Error'\n}\n\nNode.js v22.23.5"
+        }
+      ],
+      "status": "environment"
+    },
+    "check-bibliography-docx.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2608
+        },
+        {
+          "status": "pass",
+          "durationMs": 1496
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-editing-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 28052
+        },
+        {
+          "status": "pass",
+          "durationMs": 18205
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-format.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 34019
+        },
+        {
+          "status": "pass",
+          "durationMs": 8449
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-layout.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 339
+        },
+        {
+          "status": "pass",
+          "durationMs": 212
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-lazy-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 5312
+        },
+        {
+          "status": "pass",
+          "durationMs": 2660
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-product-layout.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 9128
+        },
+        {
+          "status": "pass",
+          "durationMs": 7358
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 10980
+        },
+        {
+          "status": "pass",
+          "durationMs": 10208
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-upstream.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 47
+        },
+        {
+          "status": "pass",
+          "durationMs": 65
+        }
+      ],
+      "status": "pass"
+    },
+    "check-bibliography-word-normalization.py": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 132
+        },
+        {
+          "status": "pass",
+          "durationMs": 130
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-artwork-stacking.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1338
+        },
+        {
+          "status": "pass",
+          "durationMs": 1853
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-block-image.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2903
+        },
+        {
+          "status": "pass",
+          "durationMs": 2282
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-bounds.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1873
+        },
+        {
+          "status": "pass",
+          "durationMs": 1353
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-coordinator.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 340
+        },
+        {
+          "status": "pass",
+          "durationMs": 360
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-float-image.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4280
+        },
+        {
+          "status": "pass",
+          "durationMs": 3022
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-float-oversize.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4404
+        },
+        {
+          "status": "pass",
+          "durationMs": 2098
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-float-right.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4091
+        },
+        {
+          "status": "pass",
+          "durationMs": 2361
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-images-live.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 11744
+        },
+        {
+          "status": "pass",
+          "durationMs": 6981
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-inline-image.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4042
+        },
+        {
+          "status": "pass",
+          "durationMs": 2341
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-interaction.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 46536
+        },
+        {
+          "status": "pass",
+          "durationMs": 34242
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-measure-view.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6666
+        },
+        {
+          "status": "pass",
+          "durationMs": 3356
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-measure.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 5448
+        },
+        {
+          "status": "pass",
+          "durationMs": 2325
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-opposing-floats.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 8536
+        },
+        {
+          "status": "pass",
+          "durationMs": 2423
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-overlapping-floats.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 16534
+        },
+        {
+          "status": "pass",
+          "durationMs": 2307
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-page-images.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 13948
+        },
+        {
+          "status": "pass",
+          "durationMs": 2690
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-prototype.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1868
+        },
+        {
+          "status": "pass",
+          "durationMs": 1482
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-render-mixed.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4509
+        },
+        {
+          "status": "pass",
+          "durationMs": 2312
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-render.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2891
+        },
+        {
+          "status": "pass",
+          "durationMs": 2128
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-solver.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 336
+        },
+        {
+          "status": "pass",
+          "durationMs": 283
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-bands-empty.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1640
+        },
+        {
+          "status": "pass",
+          "durationMs": 1518
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-bands-header.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1656
+        },
+        {
+          "status": "pass",
+          "durationMs": 1566
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-bands.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2152
+        },
+        {
+          "status": "pass",
+          "durationMs": 1846
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-cellselection.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2596
+        },
+        {
+          "status": "pass",
+          "durationMs": 1646
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-group-render.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1791
+        },
+        {
+          "status": "pass",
+          "durationMs": 2648
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-header-render.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2418
+        },
+        {
+          "status": "pass",
+          "durationMs": 1844
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-mixed-selection.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1818
+        },
+        {
+          "status": "pass",
+          "durationMs": 1713
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-render.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1509
+        },
+        {
+          "status": "pass",
+          "durationMs": 1602
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-table-wrapper-bands.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1629
+        },
+        {
+          "status": "pass",
+          "durationMs": 1924
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-tables.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1479
+        },
+        {
+          "status": "pass",
+          "durationMs": 1510
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-flow-tabs.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4626
+        },
+        {
+          "status": "pass",
+          "durationMs": 3806
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-images.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 9858
+        },
+        {
+          "status": "pass",
+          "durationMs": 10102
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-marked-roundtrip.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2843
+        },
+        {
+          "status": "pass",
+          "durationMs": 3051
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-mixed-paper-keys.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 2458,
+          "tail": "locator.evaluate: Error: editor view not found\n    at eval (eval at evaluate (:370:30), <anonymous>:1:189)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-column-mixed-paper-keys.cjs:7:222 {\n  log: []\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 2951,
+          "tail": "locator.evaluate: Error: editor view not found\n    at eval (eval at evaluate (:370:30), <anonymous>:1:189)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-column-mixed-paper-keys.cjs:7:222 {\n  log: []\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-column-native-roundtrip.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2855
+        },
+        {
+          "status": "pass",
+          "durationMs": 2818
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-page-artwork.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 5645
+        },
+        {
+          "status": "pass",
+          "durationMs": 5680
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-paragraph-border.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2765
+        },
+        {
+          "status": "pass",
+          "durationMs": 5908
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-paragraph-editor.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 11578
+        },
+        {
+          "status": "pass",
+          "durationMs": 11758
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-paragraph-flow.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1447
+        },
+        {
+          "status": "pass",
+          "durationMs": 1170
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-recovery.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4715
+        },
+        {
+          "status": "pass",
+          "durationMs": 4490
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-ruler.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 12277
+        },
+        {
+          "status": "pass",
+          "durationMs": 12213
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-table-artwork-stacking.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1955
+        },
+        {
+          "status": "pass",
+          "durationMs": 1622
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-table-handle-mutation.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 31278,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-handle-mutation.cjs:39:16 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 31054,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-handle-mutation.cjs:39:16 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-column-table-live-bands.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 32883,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-live-bands.cjs:49:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 31517,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-live-bands.cjs:49:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-column-table-live-rowspan.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 10135
+        },
+        {
+          "status": "pass",
+          "durationMs": 3324
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-table-live.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 14344
+        },
+        {
+          "status": "pass",
+          "durationMs": 2931
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-table-offset.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 5066
+        },
+        {
+          "status": "pass",
+          "durationMs": 2251
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-table-tabs.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3056
+        },
+        {
+          "status": "pass",
+          "durationMs": 1112
+        }
+      ],
+      "status": "pass"
+    },
+    "check-columns-editor.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 13779
+        },
+        {
+          "status": "pass",
+          "durationMs": 10873
+        }
+      ],
+      "status": "pass"
+    },
+    "check-columns-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 37231
+        },
+        {
+          "status": "pass",
+          "durationMs": 31286
+        }
+      ],
+      "status": "pass"
+    },
+    "check-columns-word.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 30814
+        },
+        {
+          "status": "pass",
+          "durationMs": 18890
+        }
+      ],
+      "status": "pass"
+    },
+    "check-document-bibliography.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 936
+        },
+        {
+          "status": "pass",
+          "durationMs": 371
+        }
+      ],
+      "status": "pass"
+    },
+    "check-document-identity.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 340
+        },
+        {
+          "status": "pass",
+          "durationMs": 145
+        }
+      ],
+      "status": "pass"
+    },
+    "check-document-load-safety.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 40774
+        },
+        {
+          "status": "pass",
+          "durationMs": 29121
+        }
+      ],
+      "status": "pass"
+    },
+    "check-document-notes.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1708
+        },
+        {
+          "status": "pass",
+          "durationMs": 381
+        }
+      ],
+      "status": "pass"
+    },
+    "check-docx-import.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 16481
+        },
+        {
+          "status": "pass",
+          "durationMs": 10998
+        }
+      ],
+      "status": "pass"
+    },
+    "check-docx-list-starts.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 15604
+        },
+        {
+          "status": "pass",
+          "durationMs": 3045
+        }
+      ],
+      "status": "pass"
+    },
+    "check-editor-bootstrap.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1159
+        },
+        {
+          "status": "pass",
+          "durationMs": 453
+        }
+      ],
+      "status": "pass"
+    },
+    "check-editor-interactions.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 24443
+        },
+        {
+          "status": "pass",
+          "durationMs": 8258
+        }
+      ],
+      "status": "pass"
+    },
+    "check-endnote-separator.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 51042
+        },
+        {
+          "status": "pass",
+          "durationMs": 22614
+        }
+      ],
+      "status": "pass"
+    },
+    "check-footnote-image-load.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 7735,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-IMXrpe/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-IMXrpe/page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 3746,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-d5oYtR/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-d5oYtR/page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-footnote-objects.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 33369,
+          "tail": "Artifacts: <tmp>/edtr-footnote-output-k7sq5u\npage.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-footnote-objects.cjs:19:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 30867,
+          "tail": "Artifacts: <tmp>/edtr-footnote-output-NOc2R5\npage.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-footnote-objects.cjs:19:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-footnote-rich-output.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 10756,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-NyXUez/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-NyXUez/rich-page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 4555,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-AA3Ipp/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-AA3Ipp/rich-page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-footnote-table-owner.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 17113
+        },
+        {
+          "status": "pass",
+          "durationMs": 5382
+        }
+      ],
+      "status": "pass"
+    },
+    "check-footnotes-output.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 15968
+        },
+        {
+          "status": "pass",
+          "durationMs": 5004
+        }
+      ],
+      "status": "pass"
+    },
+    "check-header-footer.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 27533
+        },
+        {
+          "status": "pass",
+          "durationMs": 14141
+        }
+      ],
+      "status": "pass"
+    },
+    "check-image-cross-page.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 40868
+        },
+        {
+          "status": "pass",
+          "durationMs": 18546
+        }
+      ],
+      "status": "pass"
+    },
+    "check-image-drag.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 34024
+        },
+        {
+          "status": "pass",
+          "durationMs": 14360
+        }
+      ],
+      "status": "pass"
+    },
+    "check-image-insertion-startup.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 14198
+        },
+        {
+          "status": "pass",
+          "durationMs": 4561
+        }
+      ],
+      "status": "pass"
+    },
+    "check-image-layers.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 28165
+        },
+        {
+          "status": "pass",
+          "durationMs": 14278
+        }
+      ],
+      "status": "pass"
+    },
+    "check-image-layout.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 34810
+        },
+        {
+          "status": "pass",
+          "durationMs": 19962
+        }
+      ],
+      "status": "pass"
+    },
+    "check-image-text-plane.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 25086,
+          "tail": "    '-f',\n    '1',\n    '-singlefile',\n    '-png',\n    '<tmp>/edtr-text-plane-9NBBXf/front.pdf',\n    '<tmp>/edtr-text-plane-9NBBXf/front-pdf'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 8106,
+          "tail": "    '-f',\n    '1',\n    '-singlefile',\n    '-png',\n    '<tmp>/edtr-text-plane-eKauHe/front.pdf',\n    '<tmp>/edtr-text-plane-eKauHe/front-pdf'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-native-kerning.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 27424,
+          "tail": "page.evaluate: Error: native plain TOC anchor inherits black ink with no browser underline\n    at check (<tmp>/edtr-native-kern-n4riON/bundle.js:109207:47)\n    at window.run (<tmp>/edtr-native-kern-n4riON/bundle.js:109220:2035)\n    at async <anonymous>:381:23\n    at <repo>/scripts/check-native-kerning.cjs:29:1241 {\n  log: []\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 5118,
+          "tail": "page.evaluate: Error: native plain TOC anchor inherits black ink with no browser underline\n    at check (<tmp>/edtr-native-kern-5cJvD1/bundle.js:109207:47)\n    at window.run (<tmp>/edtr-native-kern-5cJvD1/bundle.js:109220:2035)\n    at async <anonymous>:381:23\n    at <repo>/scripts/check-native-kerning.cjs:29:1241 {\n  log: []\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-native-table-layout.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 16820
+        },
+        {
+          "status": "pass",
+          "durationMs": 3865
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-continuous.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 37383
+        },
+        {
+          "status": "pass",
+          "durationMs": 7593
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-dialog-locales.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 42587,
+          "tail": "    '    - scrolling into view if needed',\n    '    - done scrolling',\n    '    - <p dir=\"auto\" data-edtr-style=\"Title\" data-edtr-line-mode=\"multiple\" data-edtr-style-paragraph=\"{\"before\":0,\"after\":300,\"lineValue\":1,\"lineMode\":\"multiple\",\"lineBasis\":\"font\",\"tabs\":[]}\" data-edtr-style-text=\"{\"family\":\"\\\\\"Arial\\\\\", sans-serif\",\"size\":26,\"bold\":false,\"italic\":false,\"underline\":false,\"color\":\"#17375e\",\"kerning\":28}\" data-docx-properties=\"<w:pPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:spacing w:before=\"0\" w:after=\"300\" w:line=\"240\" w:lineRule=\"auto\"/…>…</p> intercepts pointer events',\n    '  36 × retrying click action',\n    '       - waiting 500ms',\n    '       - waiting for element to be visible, enabled and stable',\n    '       - element is visible, enabled and stable',\n    '       - scrolling into view if needed',\n    '       - done scrolling',\n    '       - <span>.</span> intercepts pointer events',\n    '  - retrying click action',\n    '    - waiting 500ms'\n  ],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 31203,
+          "tail": "    '      - waiting 100ms',\n    '    - waiting for element to be visible, enabled and stable',\n    '    - element is not stable',\n    '  57 × retrying click action',\n    '       - waiting 500ms',\n    '       - waiting for element to be visible, enabled and stable',\n    '       - element is visible, enabled and stable',\n    '       - scrolling into view if needed',\n    '       - done scrolling',\n    '       - <span>.</span> intercepts pointer events',\n    '  - retrying click action',\n    '    - waiting 500ms'\n  ],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-note-docx.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 17129
+        },
+        {
+          "status": "pass",
+          "durationMs": 2787
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-edit-boundaries.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3307
+        },
+        {
+          "status": "pass",
+          "durationMs": 1329
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-editing-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 10066
+        },
+        {
+          "status": "pass",
+          "durationMs": 3774
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-feature-gate-ui.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 5417,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n1 !== 0\n\n    at <repo>/scripts/check-note-feature-gate-ui.cjs:5:516 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 1,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 951,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n1 !== 0\n\n    at <repo>/scripts/check-note-feature-gate-ui.cjs:5:516 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 1,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-note-flow-probe.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 18799
+        },
+        {
+          "status": "pass",
+          "durationMs": 2450
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-font-barrier.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 284
+        },
+        {
+          "status": "pass",
+          "durationMs": 141
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-font-export.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6687
+        },
+        {
+          "status": "pass",
+          "durationMs": 1940
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-metric-projection.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 14383
+        },
+        {
+          "status": "pass",
+          "durationMs": 6105
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-mixed.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6631
+        },
+        {
+          "status": "pass",
+          "durationMs": 5309
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-model.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2730
+        },
+        {
+          "status": "pass",
+          "durationMs": 1082
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-numbering-layout.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 5591
+        },
+        {
+          "status": "pass",
+          "durationMs": 4533
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-output-snapshot.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 20095,
+          "tail": "Error: Exporter module was not intercepted; no race assertion was made\n    at Timeout.<anonymous> (<repo>/scripts/check-note-output-snapshot.cjs:22:103)\n    at listOnTimeout (node:internal/timers:585:17)\n    at process.processTimers (node:internal/timers:521:7)"
+        },
+        {
+          "status": "fail",
+          "durationMs": 16604,
+          "tail": "Error: Exporter module was not intercepted; no race assertion was made\n    at Timeout.<anonymous> (<repo>/scripts/check-note-output-snapshot.cjs:22:103)\n    at listOnTimeout (node:internal/timers:585:17)\n    at process.processTimers (node:internal/timers:521:7)"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-note-owner-appearance.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 36335
+        },
+        {
+          "status": "pass",
+          "durationMs": 12112
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-pagination.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1436
+        },
+        {
+          "status": "pass",
+          "durationMs": 255
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-rich-render.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 19864
+        },
+        {
+          "status": "pass",
+          "durationMs": 3205
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-sections.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 18153
+        },
+        {
+          "status": "pass",
+          "durationMs": 2633
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-single-live.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 27751
+        },
+        {
+          "status": "pass",
+          "durationMs": 2392
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-text-export.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 29522
+        },
+        {
+          "status": "pass",
+          "durationMs": 2533
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-text-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 13810
+        },
+        {
+          "status": "pass",
+          "durationMs": 3697
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-word-footnotes-codec.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 27893,
+          "tail": "Artifacts: <tmp>/edtr-word-footnote-codec-gIZPhH\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\ntrue !== false\n\n    at <repo>/scripts/check-note-word-footnotes-codec.cjs:10:2354 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 5930,
+          "tail": "Artifacts: <tmp>/edtr-word-footnote-codec-WhBOE0\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\ntrue !== false\n\n    at <repo>/scripts/check-note-word-footnotes-codec.cjs:10:2354 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-note-word-footnotes-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 25802
+        },
+        {
+          "status": "pass",
+          "durationMs": 18950
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-word-roundtrip.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 10606
+        },
+        {
+          "status": "pass",
+          "durationMs": 21765
+        }
+      ],
+      "status": "pass"
+    },
+    "check-notes-ui.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 24913,
+          "tail": "Artifacts: <tmp>/edtr-notes-ui-dxr79l\nAssertionError [ERR_ASSERTION]: owner/body return PDF links\n    at <repo>/scripts/check-notes-ui.cjs:43:10 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 15886,
+          "tail": "Artifacts: <tmp>/edtr-notes-ui-31tVGq\nAssertionError [ERR_ASSERTION]: owner/body return PDF links\n    at <repo>/scripts/check-notes-ui.cjs:43:10 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-page-images.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 22488
+        },
+        {
+          "status": "pass",
+          "durationMs": 25579
+        }
+      ],
+      "status": "pass"
+    },
+    "check-pagination.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 57311,
+          "tail": "page.reload: Timeout 15000ms exceeded.\nCall log:\n  - waiting for navigation until \"load\"\n    - navigated to \"http://localhost:3107/pad\"\n\n    at load (<repo>/scripts/check-pagination.cjs:25:15)\n    at async <repo>/scripts/check-pagination.cjs:74:3 {\n  log: [\n    '  - waiting for navigation until \"load\"',\n    '    - navigated to \"http://localhost:3107/pad\"'\n  ],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "pass",
+          "durationMs": 20242
+        }
+      ],
+      "status": "unstable"
+    },
+    "check-paragraph-border.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 54565,
+          "tail": "locator.waitFor: Target page, context or browser has been closed\n    at load (<repo>/scripts/check-paragraph-border.cjs:28:350)\n    at async <repo>/scripts/check-paragraph-border.cjs:38:3 {\n  log: []\n}"
+        },
+        {
+          "status": "pass",
+          "durationMs": 12158
+        }
+      ],
+      "status": "unstable"
+    },
+    "check-paragraph-styles.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 9141,
+          "tail": "locator.evaluateAll: Target page, context or browser has been closed\n    at paragraphFacts (<repo>/scripts/check-paragraph-styles.cjs:20:73)\n    at <repo>/scripts/check-paragraph-styles.cjs:21:19 {\n  log: []\n}"
+        },
+        {
+          "status": "pass",
+          "durationMs": 19714
+        }
+      ],
+      "status": "unstable"
+    },
+    "check-pdf-font-baselines.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 9867
+        },
+        {
+          "status": "pass",
+          "durationMs": 3017
+        }
+      ],
+      "status": "pass"
+    },
+    "check-pdf-link-targets.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3934
+        },
+        {
+          "status": "pass",
+          "durationMs": 1075
+        }
+      ],
+      "status": "pass"
+    },
+    "check-pdf-mixed-text.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 11056,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\nnull !== 0\n\n    at <repo>/scripts/check-pdf-mixed-text.cjs:12:636 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: null,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 2059,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\nnull !== 0\n\n    at <repo>/scripts/check-pdf-mixed-text.cjs:12:636 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: null,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-pdf-output.py": {
+      "runs": [
+        {
+          "status": "not-run",
+          "reason": "helper: validates a PDF directory written by check-pdf-print.cjs (needs that directory as an argument)"
+        },
+        {
+          "status": "not-run",
+          "reason": "helper: validates a PDF directory written by check-pdf-print.cjs (needs that directory as an argument)"
+        }
+      ],
+      "status": "not-run"
+    },
+    "check-pdf-print.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 129150
+        },
+        {
+          "status": "pass",
+          "durationMs": 37101
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-browser.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 6366,
+          "tail": "page.evaluate: Error: legacy HTML migrates directly to v5\n    at check (eval at evaluate (:370:30), <anonymous>:3:64)\n    at eval (eval at evaluate (:370:30), <anonymous>:6:4)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-reference-browser.cjs:19:27 {\n  log: []\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 1757,
+          "tail": "page.evaluate: Error: legacy HTML migrates directly to v5\n    at check (eval at evaluate (:370:30), <anonymous>:3:64)\n    at eval (eval at evaluate (:370:30), <anonymous>:6:4)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-reference-browser.cjs:19:27 {\n  log: []\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-reference-bulk-docx.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6370
+        },
+        {
+          "status": "pass",
+          "durationMs": 1698
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-concurrency.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3371
+        },
+        {
+          "status": "pass",
+          "durationMs": 2111
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-core.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 486
+        },
+        {
+          "status": "pass",
+          "durationMs": 618
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-docx.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 37712,
+          "tail": "+   'REQUEST net::ERR_ABORTED http://localhost:3107/_vercel/insights/script.js',\n+   'HTTP 404 http://localhost:3107/_vercel/speed-insights/script.js',\n+   'Failed to load resource: the server responded with a status of 404 (Not Found)',\n+   'REQUEST net::ERR_ABORTED http://localhost:3107/_vercel/speed-insights/script.js'\n+ ]\n- []\n\n    at <repo>/scripts/check-reference-docx.cjs:138:10 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: [Array],\n  expected: [],\n  operator: 'deepStrictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 39494,
+          "tail": "    '      - scrolling into view if needed',\n    '      - done scrolling',\n    '      - <div data-state=\"open\" data-slot=\"alert-dialog-overlay\" class=\"fixed inset-0 z-[1450] bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0\"></div> intercepts pointer events',\n    '  55 × retrying click action',\n    '       - waiting 500ms',\n    '       - waiting for element to be visible, enabled and stable',\n    '       - element is visible, enabled and stable',\n    '       - scrolling into view if needed',\n    '       - done scrolling',\n    '       - <div data-state=\"open\" data-slot=\"alert-dialog-overlay\" class=\"fixed inset-0 z-[1450] bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0\"></div> intercepts pointer events',\n    '  - retrying click action',\n    '    - waiting 500ms'\n  ],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-reference-empty-toc.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 10149
+        },
+        {
+          "status": "pass",
+          "durationMs": 6075
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-layout.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 20146
+        },
+        {
+          "status": "pass",
+          "durationMs": 13152
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-live-proof.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 11824
+        },
+        {
+          "status": "pass",
+          "durationMs": 9570
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-mixed-sections.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1941
+        },
+        {
+          "status": "pass",
+          "durationMs": 2646
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-native-toc-format.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 16600
+        },
+        {
+          "status": "pass",
+          "durationMs": 16147
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-pagination.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3165
+        },
+        {
+          "status": "pass",
+          "durationMs": 2059
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-toc-indent.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2575
+        },
+        {
+          "status": "pass",
+          "durationMs": 1639
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-toc-many.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3307
+        },
+        {
+          "status": "pass",
+          "durationMs": 2345
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-update-focus.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 7596
+        },
+        {
+          "status": "pass",
+          "durationMs": 6897
+        }
+      ],
+      "status": "pass"
+    },
+    "check-reference-word-roundtrip.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6913
+        },
+        {
+          "status": "pass",
+          "durationMs": 5193
+        }
+      ],
+      "status": "pass"
+    },
+    "check-references-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 16503
+        },
+        {
+          "status": "pass",
+          "durationMs": 18894
+        }
+      ],
+      "status": "pass"
+    },
+    "check-ruler-geometry.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 325
+        },
+        {
+          "status": "pass",
+          "durationMs": 113
+        }
+      ],
+      "status": "pass"
+    },
+    "check-ruler-image-guides.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 18863,
+          "tail": "page.waitForFunction: Timeout 15000ms exceeded.\n    at <repo>/scripts/check-ruler-image-guides.cjs:49:16 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 17147,
+          "tail": "page.waitForFunction: Timeout 15000ms exceeded.\n    at <repo>/scripts/check-ruler-image-guides.cjs:49:16 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-scroll-stability.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 8574
+        },
+        {
+          "status": "pass",
+          "durationMs": 8903
+        }
+      ],
+      "status": "pass"
+    },
+    "check-section-editor.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 11390
+        },
+        {
+          "status": "pass",
+          "durationMs": 9735
+        }
+      ],
+      "status": "pass"
+    },
+    "check-section-history-preservation.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2038
+        },
+        {
+          "status": "pass",
+          "durationMs": 1097
+        }
+      ],
+      "status": "pass"
+    },
+    "check-section-model.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2142
+        },
+        {
+          "status": "pass",
+          "durationMs": 1428
+        }
+      ],
+      "status": "pass"
+    },
+    "check-section-native-identity.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 7436
+        },
+        {
+          "status": "pass",
+          "durationMs": 6204
+        }
+      ],
+      "status": "pass"
+    },
+    "check-section-native-model.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 7477
+        },
+        {
+          "status": "pass",
+          "durationMs": 1209
+        }
+      ],
+      "status": "pass"
+    },
+    "check-section-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 38717
+        },
+        {
+          "status": "pass",
+          "durationMs": 21979
+        }
+      ],
+      "status": "pass"
+    },
+    "check-sections.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 11451
+        },
+        {
+          "status": "pass",
+          "durationMs": 6291
+        }
+      ],
+      "status": "pass"
+    },
+    "check-seo.py": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1666
+        },
+        {
+          "status": "pass",
+          "durationMs": 477
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tab-decimal-metadata.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 13024
+        },
+        {
+          "status": "pass",
+          "durationMs": 11855
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tab-keyboard.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 10350
+        },
+        {
+          "status": "pass",
+          "durationMs": 8046
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tab-model.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 2008,
+          "tail": "page.evaluate: Error: model v5 normalizes and retains a literal tab position\n    at check (eval at evaluate (:370:30), <anonymous>:3:72)\n    at eval (eval at evaluate (:370:30), <anonymous>:74:59)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-tab-model.cjs:19:27 {\n  log: []\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 1223,
+          "tail": "page.evaluate: Error: model v5 normalizes and retains a literal tab position\n    at check (eval at evaluate (:370:30), <anonymous>:3:72)\n    at eval (eval at evaluate (:370:30), <anonymous>:74:59)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-tab-model.cjs:19:27 {\n  log: []\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-tab-nodes.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 1583
+        },
+        {
+          "status": "pass",
+          "durationMs": 1133
+        }
+      ],
+      "status": "pass"
+    },
+    "check-table-formatting.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 8007
+        },
+        {
+          "status": "pass",
+          "durationMs": 7399
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-decimal-cell.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4702
+        },
+        {
+          "status": "pass",
+          "durationMs": 4101
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-header-editor.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6925
+        },
+        {
+          "status": "pass",
+          "durationMs": 6775
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-header-history.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3126
+        },
+        {
+          "status": "pass",
+          "durationMs": 3083
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-header.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6056
+        },
+        {
+          "status": "pass",
+          "durationMs": 4317
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-layout.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 13855
+        },
+        {
+          "status": "pass",
+          "durationMs": 13566
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-marked-export.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3534
+        },
+        {
+          "status": "pass",
+          "durationMs": 3704
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-mixed.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4304
+        },
+        {
+          "status": "pass",
+          "durationMs": 3892
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-multistop.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2917
+        },
+        {
+          "status": "pass",
+          "durationMs": 3082
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-narrow.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 6020
+        },
+        {
+          "status": "pass",
+          "durationMs": 5966
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-native-preservation.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4102
+        },
+        {
+          "status": "pass",
+          "durationMs": 4219
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-readonly.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2383
+        },
+        {
+          "status": "pass",
+          "durationMs": 2340
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-running-narrow.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 2974
+        },
+        {
+          "status": "pass",
+          "durationMs": 3046
+        }
+      ],
+      "status": "pass"
+    },
+    "check-tabs-ui.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 12956
+        },
+        {
+          "status": "pass",
+          "durationMs": 11094
+        }
+      ],
+      "status": "pass"
+    },
+    "check-text-boxes.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 22654
+        },
+        {
+          "status": "pass",
+          "durationMs": 21529
+        }
+      ],
+      "status": "pass"
+    },
+    "check-typing-format.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3073
+        },
+        {
+          "status": "fail",
+          "durationMs": 1785,
+          "tail": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert.ok(await editor.evaluate(el => el === document.activeElement))\n\n    at chooseSize (<repo>/scripts/check-typing-format.cjs:20:14)\n    at async <repo>/scripts/check-typing-format.cjs:26:5 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "unstable"
+    },
+    "check-word-auto-spacing.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 13180,
+          "tail": "+   'Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:3107/api/auth/get-session'\n+ ]\n- []\n\n    at <repo>/scripts/check-word-auto-spacing.cjs:45:10\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17) {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: [Array],\n  expected: [],\n  operator: 'deepStrictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 13369,
+          "tail": "\n+ [\n+   'Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:3107/api/auth/get-session',\n+   'Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:3107/api/auth/get-session'\n+ ]\n- []\n\n    at <repo>/scripts/check-word-auto-spacing.cjs:45:10 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: [Array],\n  expected: [],\n  operator: 'deepStrictEqual',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-word-font-profiles.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 15888
+        },
+        {
+          "status": "pass",
+          "durationMs": 14567
+        }
+      ],
+      "status": "pass"
+    }
+  }
+}

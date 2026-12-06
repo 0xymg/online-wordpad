@@ -1,0 +1,361 @@
+{
+  "commit": "7584ce3",
+  "dirty": false,
+  "generatedAt": "2026-12-06T23:59:11.034Z",
+  "node": "v22.23.5",
+  "browser": "Google Chrome 158.0.8127.108",
+  "repeat": 2,
+  "timeoutSeconds": 300,
+  "rule": "Compare only against a summary made with the same browser build; otherwise re-run the baseline at its commit with the current browser first.",
+  "counts": {
+    "pass": 8,
+    "fail": 14,
+    "unstable": 2
+  },
+  "modifiedTrackedFiles": [],
+  "results": {
+    "check-about.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 33603
+        },
+        {
+          "status": "pass",
+          "durationMs": 5191
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-mixed-paper-keys.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 13684
+        },
+        {
+          "status": "pass",
+          "durationMs": 7960
+        }
+      ],
+      "status": "pass"
+    },
+    "check-column-table-handle-mutation.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 33844,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-handle-mutation.cjs:39:16 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 31686,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-handle-mutation.cjs:39:16 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-column-table-live-bands.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 32327,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-live-bands.cjs:49:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 31841,
+          "tail": "page.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-column-table-live-bands.cjs:49:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-footnote-image-load.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 5930,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-bZBphd/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-bZBphd/page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 5702,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-qL1e61/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-qL1e61/page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-footnote-objects.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 35240,
+          "tail": "Artifacts: <tmp>/edtr-footnote-output-hUBla0\npage.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-footnote-objects.cjs:19:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 33599,
+          "tail": "Artifacts: <tmp>/edtr-footnote-output-bY5XwK\npage.waitForFunction: Timeout 30000ms exceeded.\n    at <repo>/scripts/check-footnote-objects.cjs:19:14 {\n  log: [],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-footnote-rich-output.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 30060,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-wYCxqQ/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-wYCxqQ/rich-page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 24526,
+          "tail": "    '-r',\n    '72',\n    '-png',\n    '-singlefile',\n    '<tmp>/edtr-footnote-output-jixNOH/footnotes.pdf',\n    '<tmp>/edtr-footnote-output-jixNOH/rich-page-0'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-image-text-plane.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 26892,
+          "tail": "    '-f',\n    '1',\n    '-singlefile',\n    '-png',\n    '<tmp>/edtr-text-plane-gsBz3r/front.pdf',\n    '<tmp>/edtr-text-plane-gsBz3r/front-pdf'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 42750,
+          "tail": "    '-f',\n    '1',\n    '-singlefile',\n    '-png',\n    '<tmp>/edtr-text-plane-oWFrrP/front.pdf',\n    '<tmp>/edtr-text-plane-oWFrrP/front-pdf'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: null,\n  output: null,\n  pid: 0,\n  stdout: undefined,\n  stderr: undefined\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-native-kerning.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 49577,
+          "tail": "page.evaluate: Error: native plain TOC anchor inherits black ink with no browser underline\n    at check (<tmp>/edtr-native-kern-muqsEW/bundle.js:109207:47)\n    at window.run (<tmp>/edtr-native-kern-muqsEW/bundle.js:109220:2035)\n    at async <anonymous>:381:23\n    at <repo>/scripts/check-native-kerning.cjs:29:1241 {\n  log: []\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 5985,
+          "tail": "page.evaluate: Error: native plain TOC anchor inherits black ink with no browser underline\n    at check (<tmp>/edtr-native-kern-uNVNvD/bundle.js:109207:47)\n    at window.run (<tmp>/edtr-native-kern-uNVNvD/bundle.js:109220:2035)\n    at async <anonymous>:381:23\n    at <repo>/scripts/check-native-kerning.cjs:29:1241 {\n  log: []\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-note-dialog-locales.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 33122,
+          "tail": "    '      - waiting 100ms',\n    '    - waiting for element to be visible, enabled and stable',\n    '    - element is not stable',\n    '  56 \u00d7 retrying click action',\n    '       - waiting 500ms',\n    '       - waiting for element to be visible, enabled and stable',\n    '       - element is visible, enabled and stable',\n    '       - scrolling into view if needed',\n    '       - done scrolling',\n    '       - <span>.</span> intercepts pointer events',\n    '  - retrying click action',\n    '    - waiting 500ms'\n  ],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 31912,
+          "tail": "    '      - waiting 100ms',\n    '    - waiting for element to be visible, enabled and stable',\n    '    - element is not stable',\n    '  57 \u00d7 retrying click action',\n    '       - waiting 500ms',\n    '       - waiting for element to be visible, enabled and stable',\n    '       - element is visible, enabled and stable',\n    '       - scrolling into view if needed',\n    '       - done scrolling',\n    '       - <span>.</span> intercepts pointer events',\n    '  - retrying click action',\n    '    - waiting 500ms'\n  ],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-note-feature-gate-ui.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 5316,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n1 !== 0\n\n    at <repo>/scripts/check-note-feature-gate-ui.cjs:5:516 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 1,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 2541,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n1 !== 0\n\n    at <repo>/scripts/check-note-feature-gate-ui.cjs:5:516 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 1,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-note-output-snapshot.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 20291
+        },
+        {
+          "status": "pass",
+          "durationMs": 3230
+        }
+      ],
+      "status": "pass"
+    },
+    "check-note-word-footnotes-codec.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 12190,
+          "tail": "Artifacts: <tmp>/edtr-word-footnote-codec-ADpUQM\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\ntrue !== false\n\n    at <repo>/scripts/check-note-word-footnotes-codec.cjs:10:2354 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 5834,
+          "tail": "Artifacts: <tmp>/edtr-word-footnote-codec-uXlMPe\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\ntrue !== false\n\n    at <repo>/scripts/check-note-word-footnotes-codec.cjs:10:2354 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: true,\n  expected: false,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-notes-ui.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 8779,
+          "tail": "Artifacts: <tmp>/edtr-notes-ui-EuI2DJ\nAssertionError [ERR_ASSERTION]: owner/body return PDF links\n    at <repo>/scripts/check-notes-ui.cjs:43:10 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 6422,
+          "tail": "Artifacts: <tmp>/edtr-notes-ui-9fYlrc\nAssertionError [ERR_ASSERTION]: owner/body return PDF links\n    at <repo>/scripts/check-notes-ui.cjs:43:10 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-pagination.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 20874
+        },
+        {
+          "status": "pass",
+          "durationMs": 21026
+        }
+      ],
+      "status": "pass"
+    },
+    "check-paragraph-border.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 12995
+        },
+        {
+          "status": "pass",
+          "durationMs": 12374
+        }
+      ],
+      "status": "pass"
+    },
+    "check-paragraph-styles.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 24600
+        },
+        {
+          "status": "pass",
+          "durationMs": 23454
+        }
+      ],
+      "status": "pass"
+    },
+    "check-pdf-mixed-text.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 4324,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\nnull !== 0\n\n    at <repo>/scripts/check-pdf-mixed-text.cjs:12:636 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: null,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 2323,
+          "tail": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\nnull !== 0\n\n    at <repo>/scripts/check-pdf-mixed-text.cjs:12:636 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: null,\n  expected: 0,\n  operator: 'strictEqual',\n  diff: 'simple'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-reference-browser.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 2238,
+          "tail": "page.evaluate: Error: legacy HTML migrates directly to v5\n    at check (eval at evaluate (:370:30), <anonymous>:3:64)\n    at eval (eval at evaluate (:370:30), <anonymous>:6:4)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-reference-browser.cjs:19:27 {\n  log: []\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 1533,
+          "tail": "page.evaluate: Error: legacy HTML migrates directly to v5\n    at check (eval at evaluate (:370:30), <anonymous>:3:64)\n    at eval (eval at evaluate (:370:30), <anonymous>:6:4)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at <repo>/scripts/check-reference-browser.cjs:19:27 {\n  log: []\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-reference-docx.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 39275,
+          "tail": "    '      - scrolling into view if needed',\n    '      - done scrolling',\n    '      - <div data-state=\"open\" data-slot=\"alert-dialog-overlay\" class=\"fixed inset-0 z-[1450] bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0\"></div> intercepts pointer events',\n    '  56 \u00d7 retrying click action',\n    '       - waiting 500ms',\n    '       - waiting for element to be visible, enabled and stable',\n    '       - element is visible, enabled and stable',\n    '       - scrolling into view if needed',\n    '       - done scrolling',\n    '       - <div data-state=\"open\" data-slot=\"alert-dialog-overlay\" class=\"fixed inset-0 z-[1450] bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0\"></div> intercepts pointer events',\n    '  - retrying click action',\n    '    - waiting 500ms'\n  ],\n  name: 'TimeoutError'\n}"
+        },
+        {
+          "status": "pass",
+          "durationMs": 16824
+        }
+      ],
+      "status": "unstable"
+    },
+    "check-ruler-image-guides.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 4854
+        },
+        {
+          "status": "fail",
+          "durationMs": 19272,
+          "tail": "locator.waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('[data-image-center-guide=\"x\"]') to be visible\n\n    at <repo>/scripts/check-ruler-image-guides.cjs:84:19 {\n  log: [\n    `  - waiting for locator('[data-image-center-guide=\"x\"]') to be visible`\n  ],\n  name: 'TimeoutError'\n}"
+        }
+      ],
+      "status": "unstable"
+    },
+    "check-tab-model.cjs": {
+      "runs": [
+        {
+          "status": "fail",
+          "durationMs": 1141,
+          "tail": "page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3107/\nCall log:\n  - navigating to \"http://localhost:3107/\", waiting until \"load\"\n\n    at <repo>/scripts/check-tab-model.cjs:18:49 {\n  log: [\n    '  - navigating to \"http://localhost:3107/\", waiting until \"load\"'\n  ],\n  name: 'Error'\n}"
+        },
+        {
+          "status": "fail",
+          "durationMs": 1438,
+          "tail": "page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3107/\nCall log:\n  - navigating to \"http://localhost:3107/\", waiting until \"load\"\n\n    at <repo>/scripts/check-tab-model.cjs:18:49 {\n  log: [\n    '  - navigating to \"http://localhost:3107/\", waiting until \"load\"'\n  ],\n  name: 'Error'\n}"
+        }
+      ],
+      "status": "fail"
+    },
+    "check-typing-format.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 3361
+        },
+        {
+          "status": "pass",
+          "durationMs": 3995
+        }
+      ],
+      "status": "pass"
+    },
+    "check-word-auto-spacing.cjs": {
+      "runs": [
+        {
+          "status": "pass",
+          "durationMs": 16146
+        },
+        {
+          "status": "pass",
+          "durationMs": 16735
+        }
+      ],
+      "status": "pass"
+    }
+  },
+  "note": "Only the checks that did not pass in docs/check-baseline.json, run against `next dev` on :3120 (the server several checks were written for). App code identical to 5629f9c; the commit is the runner's. modifiedTrackedFiles was cleared by hand: the runner of that run listed its own uncommitted edits (README.md, scripts/run-checks.mjs), a bug fixed since; no check changed a tracked file."
+}
