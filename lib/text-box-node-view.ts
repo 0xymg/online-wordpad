@@ -6,9 +6,10 @@ import { applyTextBoxLayout, textBoxAttrs, commitTextBoxChange } from "./text-bo
 import { imagePageContext, placePageImages } from "./page-image-position";
 import { ensureEditorFont } from "./editor-fonts";
 import { textBoxLabels } from "./text-box-i18n";
-import { getLocaleSnapshot, subscribeLocale } from "./i18n/store";
+import type { Locale } from "./i18n";
 
-type Options = { onEdit: (pos: number) => void };
+/** `locale` is the editor's language source (subscribe + current value); the labels follow it. */
+type Options = { onEdit: (pos: number) => void; locale: { subscribe(onChange: () => void): () => void; getSnapshot(): Locale } };
 /** Selection UI is a sibling of artwork so behind-text boxes remain editable. */
 export function syncTextBoxControls(wrapper: HTMLElement) {
   const frame = wrapper.querySelector<HTMLElement>(".pm-textbox-frame");
@@ -66,11 +67,11 @@ class TextBoxNodeView implements NodeView {
     this.dom.addEventListener("dragstart", e => e.preventDefault());
     this.resizeObserver = new ResizeObserver(() => this.sync()); this.resizeObserver.observe(this.frame);
     this.styleObserver = new MutationObserver(() => this.sync()); this.styleObserver.observe(this.frame, { attributes: true, attributeFilter: ["style"] });
-    this.unsubscribeLocale = subscribeLocale(() => this.localize()); this.localize();
+    this.unsubscribeLocale = this.options.locale.subscribe(() => this.localize()); this.localize();
     this.apply();
   }
   private localize() {
-    const labels = textBoxLabels(getLocaleSnapshot());
+    const labels = textBoxLabels(this.options.locale.getSnapshot());
     this.warning.textContent = labels.overflow;
     const move = this.controls.querySelector<HTMLButtonElement>(".pm-textbox-move")!;
     const edit = this.controls.querySelector<HTMLButtonElement>(".pm-textbox-edit")!;

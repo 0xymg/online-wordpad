@@ -27,6 +27,7 @@ const FORBIDDEN_FILES = [
   /^lib\/auth(-client|-flags)?$/,
   /^lib\/db$/,
   /^lib\/versions$/,
+  /^lib\/i18n\/store$/,
   /^app\/components\/wordpad-host$/,
   /^proxy$/,
 ]
@@ -34,7 +35,6 @@ const FORBIDDEN_FILES = [
 // Known crossings still to remove. Each names the importing file, the specifier and the step that removes it.
 // An entry that no longer matches anything fails the run, so the list only shrinks.
 const ALLOWED = [
-  { file: "app/components/I18nProvider.tsx", specifier: "next/navigation", until: "P1 step 3: strings and locale switching move behind the host" },
   { file: "app/components/BrandCredit.tsx", specifier: "next/image", until: "P1 library build: the start screen and About dialog's branding" },
 ]
 

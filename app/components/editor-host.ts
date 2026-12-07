@@ -5,8 +5,24 @@
 //
 // Types only: no Next, server-action, auth or database imports belong here.
 import type { ComponentType } from "react";
+import type { Locale } from "@/lib/i18n";
 // A host must be referentially stable for the editor's lifetime (a module
 // constant or a memoised object) — the editor keeps it in effects and callbacks.
+
+/**
+ * Where the editor's language comes from and what choosing one does, as an
+ * external store (`useSyncExternalStore`). The product supplies it through
+ * EditorI18nContext (I18nProvider.tsx) rather than this host object, because
+ * the editor's dialogs and menus read strings below many components.
+ * Must keep its identity across renders.
+ */
+export type EditorLocaleSource = {
+  subscribe(onChange: () => void): () => void;
+  getSnapshot(): Locale;
+  /** The language rendered on the server and during hydration. */
+  getServerSnapshot(): Locale;
+  setLocale(next: Locale): void;
+};
 
 /** One entry of the document library. Members' lists may omit `html` until it is fetched. */
 export type EditorDocumentItem = { id: string; name: string; html?: string; folder?: string | null };

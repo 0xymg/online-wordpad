@@ -1,60 +1,39 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Direction } from "radix-ui";
-import { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from "react";
+// The editor's strings and language. The active language and what choosing one
+// does come from the product that mounts the editor, as an EditorLocaleSource
+// in EditorI18nContext; this file holds no routing or storage. wordpad.info's
+// provider is SiteI18nProvider.tsx. Without a provider the editor is English.
+import { createContext, useContext, useSyncExternalStore } from "react";
 import {
-  DEFAULT_LOCALE, LOCALE_TAGS, getDictionary, isLocale, loadDictionary, subscribeDictionaries,
+  DEFAULT_LOCALE, getDictionary, isLocale, subscribeDictionaries,
   type Dictionary, type Locale,
 } from "@/lib/i18n";
-import {
-  getLocaleSnapshot, getServerLocaleSnapshot, setStoredLocale, subscribeLocale,
-} from "@/lib/i18n/store";
+import type { EditorLocaleSource } from "./editor-host";
 
-type FixedLocale = { locale: Locale; dictionary: Dictionary };
-const FixedLocaleContext = createContext<FixedLocale | null>(null);
+export type EditorI18n = {
+  /** A page whose URL fixes its language, with that language's dictionary. */
+  fixed: { locale: Locale; dictionary: Dictionary } | null;
+  source: EditorLocaleSource;
+};
 
-/** URL-specific pages use the same dictionary on the server and client.
- * Other pages retain browser detection and the shared language preference. */
-export function I18nProvider({ children, fixedLocale, dictionary }: {
-  children: React.ReactNode;
-  fixedLocale?: Locale;
-  dictionary?: Dictionary;
-}) {
-  const fixed = fixedLocale && dictionary ? { locale: fixedLocale, dictionary } : null;
-  return (
-    <FixedLocaleContext.Provider value={fixed}>
-      <LocaleEffects>{children}</LocaleEffects>
-    </FixedLocaleContext.Provider>
-  );
-}
+const ENGLISH: EditorLocaleSource = {
+  subscribe: () => () => {},
+  getSnapshot: () => DEFAULT_LOCALE,
+  getServerSnapshot: () => DEFAULT_LOCALE,
+  setLocale: () => {},
+};
 
-function LocaleEffects({ children }: { children: React.ReactNode }) {
-  const locale = useLocaleValue();
-  const fixed = useContext(FixedLocaleContext);
-
-  useEffect(() => {
-    document.documentElement.lang = LOCALE_TAGS[locale];
-    document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
-    // Carry a URL's language into /pad when the visitor opens the editor.
-    if (fixed) setStoredLocale(locale);
-  }, [locale, fixed]);
-
-  useEffect(() => {
-    if (locale !== DEFAULT_LOCALE) loadDictionary(locale).catch(() => {});
-  }, [locale]);
-
-  return <Direction.Provider dir={locale === "ar" ? "rtl" : "ltr"}>{children}</Direction.Provider>;
-}
+export const EditorI18nContext = createContext<EditorI18n>({ fixed: null, source: ENGLISH });
 
 function useLocaleValue(): Locale {
-  const fixed = useContext(FixedLocaleContext);
-  const detected = useSyncExternalStore(subscribeLocale, getLocaleSnapshot, getServerLocaleSnapshot);
+  const { fixed, source } = useContext(EditorI18nContext);
+  const detected = useSyncExternalStore(source.subscribe, source.getSnapshot, source.getServerSnapshot);
   return fixed?.locale ?? detected;
 }
 
 export function useT(): Dictionary {
-  const fixed = useContext(FixedLocaleContext);
+  const { fixed } = useContext(EditorI18nContext);
   const locale = useLocaleValue();
   return useSyncExternalStore(
     subscribeDictionaries,
@@ -65,15 +44,13 @@ export function useT(): Dictionary {
 
 export function useLocale(): { locale: Locale; setLocale: (l: Locale) => void } {
   const locale = useLocaleValue();
-  const fixed = useContext(FixedLocaleContext);
-  const router = useRouter();
-  const setLocale = useCallback((next: Locale) => {
-    setStoredLocale(next);
-    // A localized URL must keep its advertised language. Switching languages
-    // explicitly leaves that URL instead of swapping its indexable content.
-    if (fixed && next !== fixed.locale) router.push("/");
-  }, [fixed, router]);
-  return { locale, setLocale };
+  const { source } = useContext(EditorI18nContext);
+  return { locale, setLocale: source.setLocale };
+}
+
+/** The language source itself, for code outside React (ProseMirror node views). */
+export function useLocaleSource(): EditorLocaleSource {
+  return useContext(EditorI18nContext).source;
 }
 
 export { isLocale };
