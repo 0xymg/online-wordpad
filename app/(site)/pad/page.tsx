@@ -1,5 +1,5 @@
 import { SOCIAL_IMAGE } from "@/lib/landing-seo";
-import Editor from "@/app/components/Editor";
+import WordpadEditor from "@/app/components/wordpad-host";
 import { googleEnabled } from "@/lib/auth-flags";
 
 export const metadata = {
@@ -34,5 +34,5 @@ export const metadata = {
 };
 
 export default function PadPage() {
-  return <Editor googleEnabled={googleEnabled} />;
+  return <WordpadEditor googleEnabled={googleEnabled} />;
 }

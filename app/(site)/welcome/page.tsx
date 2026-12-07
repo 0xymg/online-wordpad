@@ -1,4 +1,4 @@
-import Editor from "@/app/components/Editor";
+import WordpadEditor from "@/app/components/wordpad-host";
 import { googleEnabled } from "@/lib/auth-flags";
 
 // The start screen is app UI over the editor, not standalone content — keep it
@@ -13,5 +13,5 @@ export const metadata = {
 };
 
 export default function WelcomePage() {
-  return <Editor googleEnabled={googleEnabled} initialHome />;
+  return <WordpadEditor googleEnabled={googleEnabled} initialHome />;
 }
