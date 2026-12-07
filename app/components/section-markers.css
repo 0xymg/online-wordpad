@@ -18,10 +18,9 @@
   max-width: 220px;
   padding: 1px 4px;
   font: 10px/1.25 system-ui, sans-serif;
-  color: #64748b;
+  color: var(--docs-section-marker);
   background: var(--background, white);
   border-bottom: 1px dashed currentColor;
   opacity: 0.85;
 }
-.dark .pm-section-marker > span { color: #cbd5e1; }
 @media print { .pm-section-marker { display: none !important; } }

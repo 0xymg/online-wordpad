@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import Script from "next/script";
 import "../globals.css";
+import "./docs-theme.css";
 import ArabicI18nProvider from "./ArabicI18nProvider";
 
 const geistSans = Geist({

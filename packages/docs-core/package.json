@@ -14,6 +14,7 @@
       "import": "./dist/index.js"
     },
     "./docs-core.css": "./dist/docs-core.css",
+    "./docs-theme.css": "./dist/docs-theme.css",
     "./fonts.css": "./dist/fonts.css",
     "./package.json": "./package.json"
   },

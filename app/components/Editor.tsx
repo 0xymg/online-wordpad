@@ -3599,10 +3599,12 @@ export default function Editor({
           <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} onHide={toggleRuler} />
         </Suspense>
       ))}
+      {/* The default paper colour is the theme's (--docs-shell-bg); only a colour the user
+          picked is set inline, and dark mode overrides it (editor.css). */}
       <div
         ref={editorShellRef}
         className="editor-shell relative min-h-0 min-w-0"
-        style={{ backgroundColor: paperBgColor, ["--shell-bg" as any]: paperBgColor }}
+        style={paperBgColor.toLowerCase() === DEFAULT_EDITOR_BG ? undefined : { backgroundColor: paperBgColor, ["--shell-bg" as any]: paperBgColor }}
         aria-busy={initialLoading}
       >
         {initialLoading && (
@@ -3650,7 +3652,7 @@ export default function Editor({
           type="button"
           onClick={() => setFocusMode(false)}
           title={`${t.status.exitFocusMode} (Esc)`}
-          className="fixed right-4 top-4 z-[1100] flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-md backdrop-blur hover:text-foreground"
+          className="fixed right-4 top-4 z-[1100] flex items-center gap-1.5 rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-md backdrop-blur hover:text-foreground"
         >
           <ArrowsInSimple size={14} /> {t.status.exitFocusMode}
         </button>

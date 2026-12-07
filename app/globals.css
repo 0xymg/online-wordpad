@@ -123,6 +123,12 @@ body {
   background: #f5f6f8;
 }
 
+/* The editor's ruler numbers use the site font, which next/font defines on <body>
+   (docs-theme.css defaults --docs-ui-font to a system stack). */
+body {
+  --docs-ui-font: var(--font-geist-sans, sans-serif);
+}
+
 /* ── İmza tasarım: hiçbir köşe yuvarlanmaz (edtr.md ile aynı) ──
    Tek kaynaklı kural: Tailwind'in düz `rounded-*` sınıflarını, shadcn
    token'larını ve üçüncü parti bileşenleri (react-colorful vb.) tek yerden
