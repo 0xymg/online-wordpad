@@ -1,8 +1,7 @@
 "use client";
 
 import AccountMenu from "./AccountMenu";
-import BrandCredit from "./BrandCredit";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { FileText, Plus, UploadSimple, X, SignIn, LinkSimple, Trash, CircleNotch, CaretLeft, CaretRight, DownloadSimple, MagnifyingGlass } from "./icons";
 import { getTemplates, type DocTemplate } from "@/lib/templates";
 import { useT, useLocale } from "./I18nProvider";
@@ -40,6 +39,8 @@ interface WelcomeScreenProps {
   /** True while the auth session is still resolving — show placeholders
       instead of guessing "guest" (matters on a direct /welcome visit). */
   sessionLoading?: boolean;
+  /** The product's credit line for the footer (EditorHost.ui.BrandCredit); no footer without it. */
+  brandCredit?: ComponentType;
 }
 
 function greeting(t: ReturnType<typeof useT>) {
@@ -211,6 +212,7 @@ export default function WelcomeScreen({
   onNewDocument, onOpenFile, onPickTemplate, onOpenDocument, onCopyLink, onDeleteDocument,
   onDownloadDocument, onDownloadDocuments, onDeleteDocuments, bulkBusy = false,
   docHref, onSignIn, onOpenProfile, onLogout, deletingIds = [], loading = false, sessionLoading = false,
+  brandCredit: BrandCredit,
 }: WelcomeScreenProps) {
   const t = useT();
   const { locale } = useLocale();
@@ -610,7 +612,7 @@ export default function WelcomeScreen({
             </button>
           </div>
         )}
-        <footer className="mt-12 border-t border-border pt-6 text-center"><BrandCredit /></footer>
+        {BrandCredit && <footer className="mt-12 border-t border-border pt-6 text-center"><BrandCredit /></footer>}
       </div>
     </div>
   );

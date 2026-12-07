@@ -11,6 +11,7 @@ import {
 import { authClient, type useSession } from "@/lib/auth-client";
 import { saveGuestVersion, listGuestVersions, removeGuestVersions } from "@/lib/versions";
 import { readLocalDocumentIndex, type LocalEditorDocument } from "@/lib/local-editor-documents";
+import BrandCredit from "./BrandCredit";
 
 // Closed for the vast majority of a session — its chunk (and better-auth's
 // client) loads only when it is first opened.
@@ -114,6 +115,7 @@ export const wordpadHost: EditorHost = {
   },
   ui: {
     SignInDialog: WordpadSignInDialog,
+    BrandCredit,
   },
 };
 

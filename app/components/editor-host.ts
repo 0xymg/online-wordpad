@@ -110,5 +110,15 @@ export interface EditorHost {
      * a new identity would remount it.
      */
     SignInDialog: ComponentType<{ open: boolean; onClose: () => void }>;
+    /**
+     * The product's credit line, shown at the foot of the start screen and the
+     * About dialog. Without it those footers are left out.
+     */
+    BrandCredit?: ComponentType;
+  };
+  /** Files the editor fetches at run time. Without it they come from this origin. */
+  assets?: {
+    /** URL of an embedded PDF font (e.g. "Carlito-Regular.ttf"); default `${location.origin}/pdf-fonts/${file}`. */
+    pdfFontUrl(file: string): string;
   };
 }

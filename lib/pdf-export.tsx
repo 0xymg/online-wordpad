@@ -7,6 +7,8 @@ export type PdfExportOptions = {
  headerFooter:boolean;
  pageNumbers?:"off"|"bottom"|"top";
  pageNumberFormat?:"plain"|"of";
+ /** URL of an embedded PDF font file; default `${location.origin}/pdf-fonts/${file}`. */
+ pdfFontUrl?:(file:string)=>string;
 };
 export async function docToPdfBlob(doc:PMNode,opts:PdfExportOptions):Promise<Blob>{
  const {docToScreenPdfBlob}=await import('./pdf-snapshot');

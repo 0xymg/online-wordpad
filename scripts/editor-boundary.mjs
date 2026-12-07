@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// The editor's import boundary. Everything Editor.tsx (and the EditorHost type) pulls in, directly or
-// through other files, must work outside wordpad.info: no Next, no auth, no server actions, no database,
-// no wordpad storage. Those reach the editor only through the EditorHost object (wordpad-host.tsx).
+// The editor's import boundary. Everything the @edtr/docs-core entry (packages/docs-core/src/index.ts:
+// the Editor, the EditorHost types, the editor's i18n) pulls in, directly or through other files, must
+// work outside wordpad.info: no Next, no auth, no server actions, no database, no wordpad storage or
+// branding. Those reach the editor only through the EditorHost object (wordpad-host.tsx).
 //
 //   npm run lint            (runs this before eslint)
 //   node scripts/editor-boundary.mjs [--list]
@@ -16,7 +17,8 @@ import { createRequire } from "node:module"
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const ts = createRequire(import.meta.url)("typescript")
 
-const ENTRIES = ["app/components/Editor.tsx", "app/components/editor-host.ts"]
+// The package entry, so the boundary and what the library build bundles cannot drift apart.
+const ENTRIES = ["packages/docs-core/src/index.ts"]
 
 // Package specifiers the editor must not import.
 const FORBIDDEN_PACKAGES = [/^next(\/|$)/, /^better-auth(\/|$)/, /^pg$/, /^@neondatabase\//, /^resend$/]
@@ -29,14 +31,15 @@ const FORBIDDEN_FILES = [
   /^lib\/versions$/,
   /^lib\/i18n\/store$/,
   /^app\/components\/wordpad-host$/,
+  // next/image and wordpad.info's logo: the host passes it as EditorHost.ui.BrandCredit.
+  /^app\/components\/BrandCredit$/,
   /^proxy$/,
 ]
 
 // Known crossings still to remove. Each names the importing file, the specifier and the step that removes it.
 // An entry that no longer matches anything fails the run, so the list only shrinks.
-const ALLOWED = [
-  { file: "app/components/BrandCredit.tsx", specifier: "next/image", until: "P1 library build: the start screen and About dialog's branding" },
-]
+// e.g. { file: "app/components/X.tsx", specifier: "next/image", until: "the step that removes it" }
+const ALLOWED = []
 
 const EXTENSIONS = [".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".jsx"]
 const SOURCE = /\.(m|c)?(t|j)sx?$/
@@ -111,4 +114,5 @@ if (violations.length) {
   for (const v of violations) console.error(`  ${v}`)
   process.exit(1)
 }
-console.log(`editor boundary: ok (${files.length} files; ${ALLOWED.length} known crossings: ${ALLOWED.map((a) => `${a.specifier} in ${path.basename(a.file)}`).join(", ")})`)
+const crossings = ALLOWED.length ? `${ALLOWED.length} known crossings: ${ALLOWED.map((a) => `${a.specifier} in ${path.basename(a.file)}`).join(", ")}` : "no known crossings"
+console.log(`editor boundary: ok (${files.length} files from ${ENTRIES.join(", ")}; ${crossings})`)

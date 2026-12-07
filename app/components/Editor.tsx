@@ -2285,6 +2285,7 @@ export default function Editor({
       } else if (fmt === "pdf") {
         // Real client-side PDF export — loaded on demand like the other exporters.
         const { docToScreenPdfBlob } = await import("@/lib/pdf-snapshot");
+        const assets = host.assets;
         downloadBlob(await docToScreenPdfBlob(doc, {
           title: file.name || "Document",
           orientation: pageOrientation,
@@ -2292,6 +2293,7 @@ export default function Editor({
           headerFooter: printHeaderFooter,
           pageNumbers,
           pageNumberFormat,
+          pdfFontUrl: assets && ((name: string) => assets.pdfFontUrl(name)),
         },activeSnapshot && v && !v.isDestroyed && v.state.doc === activeSnapshot ? v : undefined), `${safe}.pdf`);
       } else if (fmt === "md") {
         downloadBlob(new Blob([docToMarkdown(doc)], { type: "text/markdown" }), `${safe}.md`);
@@ -4222,7 +4224,7 @@ export default function Editor({
           </div>
         </div>
       )}
-      {aboutOpen && <Suspense fallback={null}><AboutDialog onClose={() => setAboutOpen(false)} /></Suspense>}
+      {aboutOpen && <Suspense fallback={null}><AboutDialog onClose={() => setAboutOpen(false)} brandCredit={host.ui.BrandCredit} /></Suspense>}
       {/* Mounted only while open so their lazy chunks stay out of the initial
           load; the null fallback covers the brief first-open fetch. */}
       {runningEditor && viewRef.current && <Suspense fallback={null}><HeaderFooterDialog doc={viewRef.current.state.doc} initialSection={runningEditor.section} onClose={closeRunningEditor} onApply={slots => {
@@ -4270,6 +4272,7 @@ export default function Editor({
         onOpenProfile={openProfile}
         onLogout={logout}
         sessionLoading={sessionPending}
+        brandCredit={host.ui.BrandCredit}
       />
       {askDialogs}
       <Toaster />
