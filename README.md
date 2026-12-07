@@ -77,7 +77,13 @@ npm run dev     # Development server
 npm run build   # Production build and TypeScript validation
 npm run start   # Serve the production build
 npm run lint    # ESLint
+npm run check -- --serve --compare docs/check-baseline.json
+                # Every scripts/check-* against the production build; lists checks that passed in the baseline and still fail on two reruns
+npm run probe:typing -- --out /tmp/perf.json
+                # Open time and keystroke latency on 10/50/100-page documents (server running on :3107; run it alone)
 ```
+
+The checks drive Chromium through Playwright, which is not a dependency of the app: set `PLAYWRIGHT_MODULE` to an installed `playwright` or `playwright-core`, `CHROMIUM_PATH` to a browser, and `PDF_PYTHON` to a Python with `pypdf`, `pdfplumber` and `Pillow`. `docs/check-baseline.json` and `docs/perf-baseline.json` are the recorded references; compare only on the same browser build.
 
 ### Project map
 
