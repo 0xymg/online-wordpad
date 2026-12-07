@@ -20,10 +20,12 @@ import { typingCaretPlugin } from "@/lib/typing-caret";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { wrapInList } from "prosemirror-schema-list";
 import Toolbar from "./Toolbar";
+// The hero borrows the editor's page styles (.pm-page, the typing caret); they load with this chunk.
+import "./editor.css";
 import { mySchema } from "./editor-schema";
 import { uiText } from "@/lib/i18n/ui";
 import type { Dictionary } from "@/lib/i18n";
-import { useT } from "./I18nProvider";
+import { useT } from "@edtr/docs-core";
 
 /* ── Placeholder ──────────────────────────────────────────────────────────
    A widget decoration on the empty doc's first paragraph. On a fine pointer it

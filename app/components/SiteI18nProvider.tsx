@@ -6,12 +6,13 @@
 import { useRouter } from "next/navigation";
 import { Direction } from "radix-ui";
 import { useContext, useEffect, useMemo } from "react";
-import { DEFAULT_LOCALE, LOCALE_TAGS, loadDictionary, type Dictionary, type Locale } from "@/lib/i18n";
+import {
+  DEFAULT_LOCALE, EditorI18nContext, LOCALE_TAGS, loadDictionary, useLocale,
+  type Dictionary, type EditorI18n, type EditorLocaleSource, type Locale,
+} from "@edtr/docs-core";
 import {
   getLocaleSnapshot, getServerLocaleSnapshot, setStoredLocale, subscribeLocale,
 } from "@/lib/i18n/store";
-import type { EditorLocaleSource } from "./editor-host";
-import { EditorI18nContext, useLocale, type EditorI18n } from "./I18nProvider";
 
 // The cookie-backed locale store (lib/i18n/store.ts): browser detection and the
 // shared language preference.

@@ -1,0 +1,16 @@
+{
+  "//": "Declarations for dist/types (scripts/build-docs-core.mjs). Follows the imports of the entry only.",
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "incremental": false,
+    "allowJs": false,
+    "rootDir": "../..",
+    "outDir": "dist/types",
+    "plugins": []
+  },
+  "include": [],
+  "files": ["src/index.ts", "../../lib/citeproc.d.ts"]
+}

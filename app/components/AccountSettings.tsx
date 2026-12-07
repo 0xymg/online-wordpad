@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleNotch, SignOut, Warning } from "./icons";
 import { authClient } from "@/lib/auth-client";
-import { useT } from "./I18nProvider";
+import { useT } from "@edtr/docs-core";
 import { toast, Toaster } from "./toast";
 
 interface AccountSettingsProps {

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { authClient } from "@/lib/auth-client";
-import { useT } from "./I18nProvider";
+import { useT } from "@edtr/docs-core";
 import type { Dictionary } from "@/lib/i18n";
 import {
   GoogleLogo, Eye, EyeSlash, CloudArrowUp, Files, ShieldCheck, CircleNotch,

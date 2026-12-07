@@ -31,7 +31,8 @@ app/
     layout.tsx              → İngilizce kök layout
   ar/                       → Statik Arapça landing, metadata ve RTL kök layout
   components/RootDocument.tsx → Paylaşılan HTML shell ve global metadata
-  globals.css               → Global stiller
+  globals.css               → Global stiller (tema değişkenleri, fontlar, base katmanı, site kuralları)
+  components/editor.css     → Editörün kendi stilleri (Editor.tsx ve landing hero’su yükler)
   sitemap.ts                → Otomatik sitemap
   (site)/pad/               → Editör sayfası (/pad)
   (site)/guides/
@@ -40,6 +41,7 @@ app/
   components/               → App-level client componentler (ToolbarPreviewClient vb.)
 
 components/                 → Paylaşılan UI componentleri (shadcn tabanlı)
+packages/docs-core/         → @edtr/docs-core: editörün kütüphane girişi (src/index.ts), build çıktısı (dist/) ve harness
 content/guides/             → MDX guide yazıları (SEO içeriği)
 lib/
   guides.ts                 → MDX okuma yardımcıları (gray-matter)
@@ -110,7 +112,11 @@ AI Search Visibility Checker already defined in skills.
 npm run dev    # Geliştirme sunucusu — http://localhost:3000
 npm run build  # Production build
 npm run lint   # editor import boundary (scripts/editor-boundary.mjs), then ESLint
+npm run build:docs-core    # @edtr/docs-core → packages/docs-core/dist (esbuild + React Compiler)
+npm run harness:docs-core  # dist’i Next dışında çalıştırır: http://localhost:3151/pad
 ```
+
+Editör başka ürünlere `@edtr/docs-core` paketiyle gider; dosyalar yerinde kalır. wordpad.info editörü, kimliği ve dil bağlamını bu girişten (`@edtr/docs-core` path alias’ı) import eder ve kaynaktan derler. Ürüne özgü şeyler (oturum, depolama, giriş diyaloğu, `BrandCredit`, PDF font adresleri, service worker) `EditorHost` (wordpad-host.tsx) veya sarmalayıcı tarafındadır. Sınır kontrolü paketin girişinden başlar. Ayrıntılar `packages/docs-core/README.md` dosyasında.
 
 ---
 
@@ -147,7 +153,7 @@ npm run lint   # editor import boundary (scripts/editor-boundary.mjs), then ESLi
 - Paragraf ayarları `lib/paragraph-format.ts`, belge stilleri `lib/document-styles.ts` ve `lib/paragraph-style-plugin.ts` üzerinden yönetilir. Stil tanımları `doc.attrs.layout.styles`, paragraf bağlantısı/çözümlenmiş görünümü/doğrudan değişiklikleri ayrı node attr’larında ve HTML data attr’larında saklanır. Bir stili değiştirirken bağlı paragrafları tek undo işleminde güncelle ve manuel biçimlendirmeyi koru. DOCX, `lib/style-docx.ts` ile gerçek styles.xml/pStyle tanımları içerir; doğrudan değerleri stil kalıtımının önüne gereksiz yere yazma. `scripts/check-paragraph-styles.cjs` kalıcılık, kalıtım, devam paragrafı, manuel değişiklikler ve Word döngüsünü doğrular.
 - Yeni belgelerde Word Normal kenar boşluğu dört yönde 1440 twip (2.54 cm). `lib/page-margins.ts` hazır seçenekleri küçükten büyüğe (Narrow, Moderate, Normal, Wide) ve dört bağımsız kenarı yönetir. Bölüm değişiklikleri layout.sectionMargins, tüm belge değişikliği layout.margins/overrides içinde tutulur; import edilen özgün değerleri kullanıcı değiştirmedikçe koru. `PageMarginsDialog` bölüm/tüm belge kapsamı sunar. Durum çubuğu seçicisini popper ile ekran içinde aç. Office 2003 seçeneği kaldırıldı.
 - Tablo sağ tık menüsü `TableContextMenu` içinde tıklanan gerçek hücreyi seçer; çoklu seçili hücre içinde sağ tık seçimi korur. Tablo dışında native contextmenu’yu engelleme. Sayfa sonu komutu sağdaki paragrafın başını seçer ve sayfalama sonrası görünür alana kaydırır. `scripts/check-editor-interactions.cjs` sağ tık komutları, sayfa sonu imleci, kenar seçicisi ve PRD/Business Analysis şablonlarını test eder.
-- About ve welcome ekranı `BrandCredit` ile 312.sh logosunu paylaşır; iletişim adresi `hello@312.sh`. `scripts/check-about.cjs` bağlantıları ve diyalog davranışını kontrol eder.
+- About ve welcome ekranı `BrandCredit` ile 312.sh logosunu paylaşır (`EditorHost.ui.BrandCredit`; verilmezse footer çizilmez); iletişim adresi `hello@312.sh`. `scripts/check-about.cjs` bağlantıları ve diyalog davranışını kontrol eder.
 - Export'lar (`lib/doc-export.ts`) ve mammoth dynamic import ile yüklenir; ana bundle'a statik olarak import ETME.
 - Guide sayfaları Next.js `generateStaticParams` ile statik olarak oluşturulur (SSG).
 - MDX bileşen override'ları `app/(site)/guides/[slug]/page.tsx` içindeki `components` objesinde tanımlı.
@@ -165,7 +171,7 @@ npm run lint   # editor import boundary (scripts/editor-boundary.mjs), then ESLi
 `app/LandingClient.tsx` dosyasını düzenle. Metadata ve JSON-LD için `app/(site)/page.tsx`, `app/ar/page.tsx` ve `app/components/LandingStructuredData.tsx` dosyalarına bak.
 
 ### Stil değiştir
-Tailwind class'larını doğrudan düzenle. Global CSS için `app/globals.css`.
+Tailwind class'larını doğrudan düzenle. Global CSS için `app/globals.css`, editörün kendi kuralları için `app/components/editor.css`.
 
 ---
 

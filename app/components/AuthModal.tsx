@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { X } from "./icons";
 import AuthForm, { authCopy, type AuthMode } from "./AuthForm";
-import { useT } from "./I18nProvider";
+import { useT } from "@edtr/docs-core";
 
 export default function AuthModal({
   open,

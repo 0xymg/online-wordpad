@@ -22,7 +22,8 @@ function fontFile(css:CSSStyleDeclaration,text:string){
  const bold=Number(css.fontWeight)>=600||css.fontWeight==='bold',italic=css.fontStyle!=='normal';
  return`${base}-${bold&&italic?'BoldItalic':bold?'Bold':italic?'Italic':'Regular'}.ttf`;
 }
-async function hiddenText(page:PDFPage,sheet:HTMLElement,fonts:Map<string,Promise<PDFFont>>){
+// fontUrl: where the embedded search fonts come from (EditorHost.assets.pdfFontUrl); default /pdf-fonts on this origin.
+async function hiddenText(page:PDFPage,sheet:HTMLElement,fonts:Map<string,Promise<PDFFont>>,fontUrl?:(file:string)=>string){
  const doc=sheet.ownerDocument,win=doc.defaultView!,box=sheet.getBoundingClientRect(),walker=doc.createTreeWalker(sheet,NodeFilter.SHOW_TEXT),segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'});
  const metricContext=doc.createElement('canvas').getContext('2d');
  const inside=(r:DOMRect)=>r.width>.1&&r.height>.1&&r.bottom>box.top+.5&&r.top<box.bottom-.5&&r.right>box.left&&r.left<box.right;
@@ -35,7 +36,7 @@ async function hiddenText(page:PDFPage,sheet:HTMLElement,fonts:Map<string,Promis
   // so conforming PDF readers can copy the logical run as a unit.
   let line='',rect:DOMRect|null=null,arabic=false,parts:Array<{text:string;rect:DOMRect}>=[];
   const flush=async()=>{if(!line||!rect){line='';rect=null;return;}const file=fontFile(css,line);let font=fonts.get(file);
-   if(!font){let bytes=fontBytes.get(file);if(!bytes){bytes=fetch(`${location.origin}/pdf-fonts/${file}`).then(r=>{if(!r.ok)throw new Error('PDF font unavailable');return r.arrayBuffer();});fontBytes.set(file,bytes);}font=bytes.then(data=>page.doc.embedFont(data,{subset:true}));fonts.set(file,font);}
+   if(!font){const url=fontUrl?fontUrl(file):`${location.origin}/pdf-fonts/${file}`;let bytes=fontBytes.get(url);if(!bytes){bytes=fetch(url).then(r=>{if(!r.ok)throw new Error('PDF font unavailable');return r.arrayBuffer();});fontBytes.set(url,bytes);}font=bytes.then(data=>page.doc.embedFont(data,{subset:true}));fonts.set(file,font);}
    const embedded=await font,size=Number.parseFloat(css.fontSize)*.75;
    // Range bottoms include the actual browser font box. Its measured descent
    // establishes the baseline even when glyphs use a fallback face. The PDF's
@@ -159,7 +160,7 @@ export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promi
    const exactSizes=Array.from(sizes,size=>`[data-edtr-pdf-font-size="${size}"]{font-size:${size}!important}`).join('\n');
    const canvas=await toCanvas(sheet,{width:width/0.75,height:height/0.75,pixelRatio:3,backgroundColor:'#fff',fontEmbedCSS:css+'\n'+exactSizes,skipAutoScale:true});
    const image=await pdf.embedPng(canvas.toDataURL('image/png'));page.drawImage(image,{x:0,y:0,width,height});canvas.width=0;canvas.height=0;
-   await hiddenText(page,sheet,fonts);
+   await hiddenText(page,sheet,fonts,opts.pdfFontUrl);
   }
   addPdfLinks(pdf, sheets, printedLinkTargets(sheets, targets));
   const bytes=await pdf.save();return new Blob([new Uint8Array(bytes).buffer],{type:'application/pdf'});

@@ -1,7 +1,7 @@
 "use client";
 import { Fragment } from "react";
 import Image from "next/image";
-import { useT } from "./I18nProvider";
+import { useT } from "@edtr/docs-core";
 
 export default function BrandCredit() {
   const t = useT();

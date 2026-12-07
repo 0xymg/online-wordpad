@@ -1,9 +1,8 @@
 "use client";
 // wordpad.info's EditorHost: server actions and the /api/editor/documents read
 // endpoint for members, better-auth for the session, localStorage for guests.
-import { createContext, lazy, useContext, type ComponentProps } from "react";
-import Editor from "./Editor";
-import type { EditorDocumentBootstrap, EditorHost, EditorSessionSnapshot } from "./editor-host";
+import { createContext, lazy, useContext, useEffect, type ComponentProps } from "react";
+import { Editor, type EditorDocumentBootstrap, type EditorHost, type EditorSessionSnapshot } from "@edtr/docs-core";
 import {
   createDocument, updateDocument, renameDocument, deleteDocument,
   getDocumentHtml, getPreferences, savePreferences,
@@ -12,6 +11,7 @@ import {
 import { authClient, type useSession } from "@/lib/auth-client";
 import { saveGuestVersion, listGuestVersions, removeGuestVersions } from "@/lib/versions";
 import { readLocalDocumentIndex, type LocalEditorDocument } from "@/lib/local-editor-documents";
+import BrandCredit from "./BrandCredit";
 
 // Closed for the vast majority of a session — its chunk (and better-auth's
 // client) loads only when it is first opened.
@@ -115,6 +115,7 @@ export const wordpadHost: EditorHost = {
   },
   ui: {
     SignInDialog: WordpadSignInDialog,
+    BrandCredit,
   },
 };
 
@@ -123,6 +124,15 @@ export default function WordpadEditor({
   googleEnabled = false,
   ...props
 }: Omit<ComponentProps<typeof Editor>, "host"> & { googleEnabled?: boolean }) {
+  // Installable/offline shell (production only). wordpad.info's worker, so it is registered here
+  // rather than by the editor, which other products embed on their own origin.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
+
   return (
     <GoogleEnabledContext.Provider value={googleEnabled}>
       <Editor {...props} host={wordpadHost} />

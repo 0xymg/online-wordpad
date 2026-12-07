@@ -87,6 +87,10 @@ node scripts/member-flow.mjs --base http://localhost:3131
                 # The signed-in path against a local build and a throwaway local Postgres; setup is in the script's header
 node scripts/locale-flow.mjs --base http://localhost:3131
                 # Language switching, /ar and (with DATABASE_URL) the account's language, end to end
+npm run build:docs-core
+                # The editor as a library (@edtr/docs-core) → packages/docs-core/dist
+npm run harness:docs-core
+                # The built library outside Next, at http://localhost:3151/pad (the probes accept it as --base)
 ```
 
 The checks drive Chromium through Playwright, which is not a dependency of the app: set `PLAYWRIGHT_MODULE` to an installed `playwright` or `playwright-core`, `CHROMIUM_PATH` to a browser, and `PDF_PYTHON` to a Python with `pypdf`, `pdfplumber` and `Pillow`. `docs/check-baseline.json` and `docs/perf-baseline.json` are the recorded references; compare only on the same browser build.
@@ -99,6 +103,7 @@ The checks drive Chromium through Playwright, which is not a dependency of the a
 | `app/ar/` | Localized landing page and document layout |
 | `app/LandingClient.tsx` | Shared interactive landing page |
 | `app/components/` | Editor, toolbar, dialogs, and locale providers |
+| `packages/docs-core/` | `@edtr/docs-core`: the editor's library entry, its build output and a harness; see its [README](packages/docs-core/README.md) |
 | `lib/i18n/` | Typed dictionaries and language preference store |
 | `lib/landing-seo.ts` | Search copy and shared language alternatives |
 | `lib/doc-export.ts`, `lib/pdf-export.tsx` | Word/RTF and PDF export |

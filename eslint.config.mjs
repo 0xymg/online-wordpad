@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The editor package's build output and its harness bundle.
+    "packages/docs-core/dist/**",
+    "packages/docs-core/harness/out/**",
   ]),
 ]);
 

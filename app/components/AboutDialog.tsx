@@ -1,10 +1,11 @@
 "use client";
+import type { ComponentType } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ArrowSquareOut } from "./icons";
 import { useT } from "./I18nProvider";
-import BrandCredit from "./BrandCredit";
 
-export default function AboutDialog({ onClose }: { onClose: () => void }) {
+/** `brandCredit` is the product's credit line (EditorHost.ui.BrandCredit); no footer without it. */
+export default function AboutDialog({ onClose, brandCredit: BrandCredit }: { onClose: () => void; brandCredit?: ComponentType }) {
   const t = useT();
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
@@ -27,7 +28,7 @@ export default function AboutDialog({ onClose }: { onClose: () => void }) {
         <span className="text-muted-foreground">{t.help.aboutContact}</span><a href="mailto:hello@312.sh" className="underline underline-offset-4 hover:no-underline">hello@312.sh</a>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">{t.help.aboutText}</p>
-      <footer className="border-t border-border pt-4"><BrandCredit /></footer>
+      {BrandCredit && <footer className="border-t border-border pt-4"><BrandCredit /></footer>}
     </DialogContent>
   </Dialog>;
 }

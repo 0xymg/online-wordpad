@@ -1,4 +1,6 @@
 "use client";
+// First, so the editor's base styles precede its feature stylesheets, as when they lived in globals.css.
+import "./editor.css";
 import { typingCaretPlugin } from "@/lib/typing-caret";
 import { nativeKerningPlugin } from "@/lib/native-kerning";
 
@@ -2285,6 +2287,7 @@ export default function Editor({
       } else if (fmt === "pdf") {
         // Real client-side PDF export — loaded on demand like the other exporters.
         const { docToScreenPdfBlob } = await import("@/lib/pdf-snapshot");
+        const assets = host.assets;
         downloadBlob(await docToScreenPdfBlob(doc, {
           title: file.name || "Document",
           orientation: pageOrientation,
@@ -2292,6 +2295,7 @@ export default function Editor({
           headerFooter: printHeaderFooter,
           pageNumbers,
           pageNumberFormat,
+          pdfFontUrl: assets && ((name: string) => assets.pdfFontUrl(name)),
         },activeSnapshot && v && !v.isDestroyed && v.state.doc === activeSnapshot ? v : undefined), `${safe}.pdf`);
       } else if (fmt === "md") {
         downloadBlob(new Blob([docToMarkdown(doc)], { type: "text/markdown" }), `${safe}.md`);
@@ -3438,14 +3442,6 @@ export default function Editor({
     }
   }, []);
 
-  // Installable/offline shell (production only)
-  useEffect(() => {
-    if (process.env.NODE_ENV !== "production") return;
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-  }, []);
-
   void tick; // re-render on every transaction so the match counter stays fresh
   const searchInfo = findOpen && viewRef.current ? getSearchState(viewRef.current) : undefined;
   const matchTotal = searchInfo?.matches.length ?? 0;
@@ -4222,7 +4218,7 @@ export default function Editor({
           </div>
         </div>
       )}
-      {aboutOpen && <Suspense fallback={null}><AboutDialog onClose={() => setAboutOpen(false)} /></Suspense>}
+      {aboutOpen && <Suspense fallback={null}><AboutDialog onClose={() => setAboutOpen(false)} brandCredit={host.ui.BrandCredit} /></Suspense>}
       {/* Mounted only while open so their lazy chunks stay out of the initial
           load; the null fallback covers the brief first-open fetch. */}
       {runningEditor && viewRef.current && <Suspense fallback={null}><HeaderFooterDialog doc={viewRef.current.state.doc} initialSection={runningEditor.section} onClose={closeRunningEditor} onApply={slots => {
@@ -4270,6 +4266,7 @@ export default function Editor({
         onOpenProfile={openProfile}
         onLogout={logout}
         sessionLoading={sessionPending}
+        brandCredit={host.ui.BrandCredit}
       />
       {askDialogs}
       <Toaster />
