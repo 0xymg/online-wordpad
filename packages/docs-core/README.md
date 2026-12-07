@@ -12,6 +12,8 @@ actions, database, wordpad storage or branding).
 npm run build:docs-core                      # → packages/docs-core/dist (gitignored)
 npm run harness:docs-core                    # builds the harness and serves it at http://localhost:3151/pad
 npm run harness:docs-core -- --theme alt     # the same, with the second theme (harness/alt-theme.css)
+npm run harness:docs-core -- --embed         # embed mode inside a fake host frame (see Embed mode)
+npm run harness:docs-core -- --embed --port 3170   # the last --port wins
 ```
 
 `scripts/build-docs-core.mjs` bundles with esbuild. Repo `.ts/.tsx` files go through Babel with
@@ -80,6 +82,61 @@ const host: EditorHost = { documents, versions, preferences, session, guestStore
 - Language: the locale source's `setLocale` should call `loadDictionary(next)` before switching, as
   `SiteI18nProvider.tsx` does, and the host sets `<html lang/dir>`.
 
+## Embed mode
+
+A product that shows the editor as one part of its own page (Mornin's `/docs`) passes `host.embed`
+and the document's id:
+
+```tsx
+const host: EditorHost = { /* … as above */, embed: {
+  onHome: () => navigate("/docs"),           // Home button and File → Home
+  theme: hostThemeStore,                     // { subscribe, getSnapshot(): "light" | "dark" }, stable
+  title: (name) => `${name} · Mornin`,       // optional; absent: document.title is left alone
+  toast: (message, kind) => hostToast(message, kind), // optional; absent: the editor's own toaster
+  features: { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false },
+} };
+
+<EditorShell key={id} host={host} documentId={id} />   // remount (key) to switch documents
+```
+
+`EditorEmbed` and `EditorTheme` are exported types; `editor-host.ts` documents each member. With `embed`:
+
+- **Documents.** The editor asks `documents.bootstrap(documentId)` for a library of exactly that
+  document and saves it through `documents.update` about 0.8 s after a change, at once on Cmd/Ctrl+S
+  and File → Save now, and once more when it unmounts with an unsaved edit. It does not wait for or
+  read `session`, and never touches `guestStore`. A missing document shows the startup notice. It does
+  not create or switch documents: New is hidden, and with `templates` or `import` left on their
+  entries do nothing yet (what they should do in a one-document host is an open question).
+  File → Delete removes the document through `documents.remove` and then calls `onHome`.
+- **Navigation.** No `history` writes, no `location` writes, no `popstate` handler, no `/pad` or
+  `/welcome` URLs (copy link is hidden). Home calls `onHome`. The start screen never mounts.
+- **Chrome.** Hidden: the EDTRDOCS lockup and status-bar watermark, the language picker (title bar
+  and View → Language), account / Log in, the dark-mode toggles, About (and its links), and the
+  `features` that are off. The language comes from `EditorI18nContext` alone.
+- **Theme.** `isDark` follows `embed.theme`. The host puts `.dark` on `<html>` (or an ancestor of the
+  editor and its portals); the editor never writes it, `wordpad-theme`, or a theme preference.
+  `preferences.save` never carries `theme` or `locale`, and loaded values of either are ignored.
+- **Layout.** The root fills its container (`h-full`) and is `relative isolate`: a stacking context
+  and the containing block of the find panel, the focus-mode pill and the editor's own dialogs,
+  which are `absolute` against it. The link card, slash menu and image-toolbar anchor stay `fixed`
+  at viewport coordinates, and Radix menus, popovers and dialogs still portal to `<body>`.
+- **Requests.** `googleFonts: false`: no Google Fonts stylesheet, on picking a font or opening a
+  document that names one; the families fall back through their CSS stack. `emojiImages: false`: the
+  picker draws native emoji. With both off the editor requests nothing from other origins.
+- **Keyboard.** Window handlers (Cmd/Ctrl+F/H/P/S/O, Escape) go with the editor on unmount;
+  Cmd/Ctrl+O is left to the host when `import` is off.
+- **PDF.** The snapshot frame has no `<base href>` at the origin; relative URLs are made absolute
+  against the host's document.
+- `localStorage` keys stay `wordpad-*` (spellcheck language, orientation, print header, ruler).
+
+The page root (`.pm-page`) pins font-weight 400, font-style normal, letter-spacing normal and
+line-height 1.5 on every host, so a host's body text cannot change how lines wrap and paginate.
+
+`harness/embed.tsx` is a complete example: a fake host page (48 px top bar with a theme toggle,
+mount/unmount and its own toast line; 240 px sidebar; body text at weight 450), one document in
+memory, every feature off (`?features=on` turns them on, `?title=1` passes a title formatter), and
+a log of every host call on `window.__embed`.
+
 ## Styling
 
 The editor's markup is Tailwind classes, compiled by the host's Tailwind v4 (there is no prebuilt
@@ -134,20 +191,18 @@ all of them in the host's own theme; `docs-theme.css` lists and explains each on
 
 ## Couplings still in the closure
 
-Listed for later steps. They are not fixed here.
+Listed for later steps. They are not fixed here. Embed mode (above) removes the site navigation, the
+theme and title writes, the lockup and account chrome, the start screen, Google Fonts and CDN emoji
+requests and the PDF `<base>` for an embedding host; without `embed`, wordpad.info keeps them all.
 
 - Site-relative navigation:
-  - `MenuBar` Home for guests: `location.href = "/"`.
-  - `Editor`: `history` URLs `/pad`, `/pad?doc=…` and `/welcome`; `location.replace("/pad")`;
-    `location.assign("/accounts")`.
   - `BibliographyDialog` links `/third-party/NOTICE.txt` and the citeproc tarball.
 - Browser state:
-  - `localStorage` keys `wordpad-theme`, `wordpad-spelllang`, `wordpad-orientation`,
-    `wordpad-printheader` and the ruler key.
-  - `document.documentElement` `.dark` toggling (theme), and `pm-image-drag-active` while dragging.
-  - `document.title` set to `<document> — EDTRDocs`.
+  - `localStorage` keys `wordpad-spelllang`, `wordpad-orientation`, `wordpad-printheader` and the
+    ruler key (guests only), in every mode.
+  - `pm-image-drag-active` on `document.documentElement` while an image is dragged.
 - Branding and site styles:
-  - The EDTRDOCS lockup and "Log in" in the title bar, and `font-brand` (the Author font, not shipped).
+  - `font-brand` (the Author font, not shipped), used by the lockup outside embed mode.
   - The paper colour picker in the status bar starts from wordpad.info's shell colour (`#f5f6f8`,
     `DEFAULT_EDITOR_BG` in `Editor.tsx`), whatever `--docs-shell-bg` is.
   - The toast and the layout-error banners use Tailwind's `gray`/`amber` palette with `dark:` variants
@@ -158,4 +213,4 @@ Listed for later steps. They are not fixed here.
   - `editor.css` still has the unused `.pm-toolbar`/`.tb-*` rules (the toolbar is Tailwind now), with
     literal colours.
   - `docs-theme.css` and its `.dark` block assume the `.dark` class for dark mode (see Styling).
-- PDF snapshot iframe: `<base href="${location.origin}/">`.
+- Embed mode with `templates` or `import` on: their entries are shown but do nothing (see Embed mode).
