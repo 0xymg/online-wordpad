@@ -115,18 +115,26 @@ function addPdfLinks(pdf: PDFDocument, sheets: HTMLElement[], targets: Map<strin
   }
  });
 }
-async function snapshotFrame(host:HTMLElement){
+// Embed mode (absoluteUrls): no <base> at the origin's root. Relative URLs in the copied page are
+// made absolute against this document instead, so they resolve as they do in the host's page.
+const absoluteUrl=(url:string)=>{try{return new URL(url,document.baseURI).href;}catch{return url;}};
+const absoluteCssUrls=(css:string)=>css.replace(/url\((['"]?)(?![a-z][\w+.-]*:|#)([^'")]+)\1\)/gi,(_,quote:string,url:string)=>`url(${quote}${absoluteUrl(url)}${quote})`);
+async function snapshotFrame(host:HTMLElement,absoluteUrls=false){
  const iframe=document.createElement('iframe');iframe.title='PDF document';iframe.setAttribute('aria-hidden','true');iframe.style.cssText='position:fixed;left:-100000px;top:0;width:1800px;height:2000px;visibility:hidden;pointer-events:none';document.body.appendChild(iframe);
  const doc=iframe.contentDocument!;
- const base=doc.createElement('base');base.href=location.origin+'/';doc.head.appendChild(base);
+ if(!absoluteUrls){const base=doc.createElement('base');base.href=location.origin+'/';doc.head.appendChild(base);}
  const pending:Promise<void>[]=[];
  for(const source of document.querySelectorAll<HTMLStyleElement|HTMLLinkElement>('style,link[rel="stylesheet"]')){
   if(source.tagName==='LINK'){
    const link=doc.createElement('link');link.rel='stylesheet';link.href=(source as HTMLLinkElement).href;
    pending.push(new Promise<void>((resolve,reject)=>{link.onload=()=>resolve();link.onerror=()=>reject(new Error('PDF styles could not load'));}));doc.head.appendChild(link);
-  }else{const style=doc.createElement('style');try{style.textContent=Array.from(source.sheet?.cssRules||[]).map(r=>r.cssText).join('\n')||source.textContent;}catch{style.textContent=source.textContent;}doc.head.appendChild(style);}
+  }else{const style=doc.createElement('style');try{style.textContent=Array.from(source.sheet?.cssRules||[]).map(r=>r.cssText).join('\n')||source.textContent;}catch{style.textContent=source.textContent;}if(absoluteUrls&&style.textContent)style.textContent=absoluteCssUrls(style.textContent);doc.head.appendChild(style);}
  }
  const style=doc.createElement('style');style.textContent=printPageStyle;doc.head.appendChild(style);doc.body.appendChild(doc.importNode(host,true));
+ if(absoluteUrls){
+  for(const img of doc.body.querySelectorAll('img[src]'))img.setAttribute('src',absoluteUrl(img.getAttribute('src')!));
+  for(const el of doc.body.querySelectorAll<HTMLElement>('[style*="url("]'))el.setAttribute('style',absoluteCssUrls(el.getAttribute('style')!));
+ }
  try{await Promise.all(pending);await doc.fonts.ready;await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));return iframe;}catch(error){iframe.remove();throw error;}
 }
 export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promise<Blob>{
@@ -144,7 +152,7 @@ export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promi
  const fontSource=document.createElement('div');fontSource.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none';fontSource.appendChild(host);document.body.appendChild(fontSource);
  let css:string;
  try{await document.fonts.ready;css=await getFontEmbedCSS(host);}finally{fontSource.remove();}
- const frame=await snapshotFrame(host);
+ const frame=await snapshotFrame(host,opts.absoluteUrls);
  try{
   const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit);pdf.setTitle(opts.title);pdf.setCreator('EDTRDocs');
   const fonts=new Map<string,Promise<PDFFont>>(),sheets=Array.from(frame.contentDocument!.querySelectorAll<HTMLElement>('.edtr-print-sheet'));
