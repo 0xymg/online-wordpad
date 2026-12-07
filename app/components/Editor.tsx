@@ -3442,14 +3442,6 @@ export default function Editor({
     }
   }, []);
 
-  // Installable/offline shell (production only)
-  useEffect(() => {
-    if (process.env.NODE_ENV !== "production") return;
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-  }, []);
-
   void tick; // re-render on every transaction so the match counter stays fresh
   const searchInfo = findOpen && viewRef.current ? getSearchState(viewRef.current) : undefined;
   const matchTotal = searchInfo?.matches.length ?? 0;
