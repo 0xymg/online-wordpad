@@ -3548,7 +3548,7 @@ export default function Editor({
         }}
       />
       {/* Main column */}
-      <div className={embed ? "flex h-full flex-1 min-w-0 flex-col overflow-hidden" : "flex h-screen flex-1 min-w-0 flex-col overflow-hidden"}>
+      <div className={"flex " + (embed ? "h-full" : "h-screen") + " flex-1 min-w-0 flex-col overflow-hidden"}>
       {!focusMode && (
       <MenuBar
         headerCollapsed={chromeCollapsed}

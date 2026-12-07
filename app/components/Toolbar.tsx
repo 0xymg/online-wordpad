@@ -252,9 +252,7 @@ const InsertGroup = memo(function InsertGroup({
           </Tooltip>
           <PopoverContent side="bottom" align="start" className="w-auto p-0">
             <Suspense fallback={<div className="flex h-[300px] w-[300px] items-center justify-center text-sm text-muted-foreground">{t.dialog.loading}</div>}>
-              {nativeEmoji
-                ? <EmojiPicker onEmojiClick={onInsertEmoji} autoFocusSearch={false} skinTonesDisabled lazyLoadEmojis emojiStyle={"native" as EmojiStyle} />
-                : <EmojiPicker onEmojiClick={onInsertEmoji} autoFocusSearch={false} skinTonesDisabled lazyLoadEmojis />}
+              <EmojiPicker onEmojiClick={onInsertEmoji} autoFocusSearch={false} skinTonesDisabled lazyLoadEmojis {...nativeEmoji && { emojiStyle: "native" as EmojiStyle }} />
             </Suspense>
           </PopoverContent>
         </Popover>
