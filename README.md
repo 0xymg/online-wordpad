@@ -76,7 +76,7 @@ Provision the Better Auth tables before enabling accounts. [`scripts/extra-schem
 npm run dev     # Development server
 npm run build   # Production build and TypeScript validation
 npm run start   # Serve the production build
-npm run lint    # ESLint
+npm run lint    # editor import boundary, then ESLint
 npm run check -- --serve --compare docs/check-baseline.json
                 # Every scripts/check-* against the production build; lists checks that passed in the baseline and still fail on two reruns
 npm run probe:typing -- --out /tmp/perf.json
