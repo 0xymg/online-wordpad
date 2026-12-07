@@ -1,4 +1,6 @@
 "use client";
+// First, so the editor's base styles precede its feature stylesheets, as when they lived in globals.css.
+import "./editor.css";
 import { typingCaretPlugin } from "@/lib/typing-caret";
 import { nativeKerningPlugin } from "@/lib/native-kerning";
 
