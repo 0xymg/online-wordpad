@@ -5,7 +5,8 @@
   "type": "module",
   "description": "The EDTRDocs editor as a library: a build view over the editor files of the wordpad.info app.",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./dist/**"
   ],
   "exports": {
     ".": {

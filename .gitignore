@@ -20,6 +20,10 @@
 # production
 /build
 
+# @edtr/docs-core build output and its harness bundle
+/packages/docs-core/dist/
+/packages/docs-core/harness/out/
+
 # misc
 .DS_Store
 *.pem
