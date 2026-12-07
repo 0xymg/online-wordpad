@@ -2,8 +2,7 @@
 // wordpad.info's EditorHost: server actions and the /api/editor/documents read
 // endpoint for members, better-auth for the session, localStorage for guests.
 import { createContext, lazy, useContext, type ComponentProps } from "react";
-import Editor from "./Editor";
-import type { EditorDocumentBootstrap, EditorHost, EditorSessionSnapshot } from "./editor-host";
+import { Editor, type EditorDocumentBootstrap, type EditorHost, type EditorSessionSnapshot } from "@edtr/docs-core";
 import {
   createDocument, updateDocument, renameDocument, deleteDocument,
   getDocumentHtml, getPreferences, savePreferences,

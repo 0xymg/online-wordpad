@@ -23,7 +23,7 @@ import Toolbar from "./Toolbar";
 import { mySchema } from "./editor-schema";
 import { uiText } from "@/lib/i18n/ui";
 import type { Dictionary } from "@/lib/i18n";
-import { useT } from "./I18nProvider";
+import { useT } from "@edtr/docs-core";
 
 /* ── Placeholder ──────────────────────────────────────────────────────────
    A widget decoration on the empty doc's first paragraph. On a fine pointer it

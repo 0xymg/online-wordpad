@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import AuthForm, { oauthErrorMessage, type AuthMode } from "@/app/components/AuthForm";
-import { useT, useLocale } from "@/app/components/I18nProvider";
+import { useT, useLocale } from "@edtr/docs-core";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSession } from "@/lib/auth-client";

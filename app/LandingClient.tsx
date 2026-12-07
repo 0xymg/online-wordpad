@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useSyncExternalStore, type ReactNode } from "react";
 import { TextB, Files, Command, Printer, Lock, CloudArrowUp, Check, Lightning, Code } from "./components/icons";
 import ToolbarPreviewClient from "./components/ToolbarPreviewClient";
-import { useT, useLocale } from "./components/I18nProvider";
+import { useT, useLocale } from "@edtr/docs-core";
 import { LOCALES, LOCALE_NAMES, LOCALE_TAGS, type Dictionary } from "@/lib/i18n";
 import { formatDate } from "@/lib/doc-variables";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
