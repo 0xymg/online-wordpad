@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Bundles the harness (main.tsx + the BUILT ../dist + React from node_modules) into out/, and compiles
-// its two Tailwind stylesheets, both with the utilities the dist JS uses:
+// Bundles the harness (main.tsx, and embed.tsx for embed mode, + the BUILT ../dist + React from
+// node_modules) into out/, and compiles its two Tailwind stylesheets, both with the utilities the dist JS
+// and embed.tsx's host frame use:
 //   harness.css      wordpad.info's theme: the theme blocks of app/globals.css (with shadcn/tailwind.css);
 //                    the page adds dist/docs-theme.css.
 //   harness-alt.css  a second theme set up as another host would: stock Tailwind, tw-animate-css, the
@@ -27,9 +28,9 @@ fs.mkdirSync(out, { recursive: true })
 
 await esbuild.build({
   absWorkingDir: root,
-  entryPoints: [path.join(here, "main.tsx")],
+  entryPoints: [path.join(here, "main.tsx"), path.join(here, "embed.tsx")],
   outdir: out,
-  entryNames: "main",
+  entryNames: "[name]",
   chunkNames: "chunks/[name]-[hash]",
   bundle: true,
   splitting: true,
@@ -52,6 +53,7 @@ globals.each((node) => {
 const source = [
   `@import "tailwindcss" source(none);`,
   `@source "../../dist/**/*.js";`,
+  `@source "../embed.tsx";`,
   `@import "tw-animate-css";`,
   `@import "shadcn/tailwind.css";`,
   ...theme,
@@ -74,6 +76,7 @@ const alt = [
   `@import "../alt-theme.css";`,
   `@import "../../dist/tailwind.css";`,
   `@source "../../dist/**/*.js";`,
+  `@source "../embed.tsx";`,
 ].join("\n")
 const sizes = []
 for (const [name, text] of [["harness", source], ["harness-alt", alt]]) {
@@ -83,4 +86,4 @@ for (const [name, text] of [["harness", source], ["harness-alt", alt]]) {
   fs.writeFileSync(path.join(out, `${name}.css`), css.css)
   sizes.push(`${name}.css ${(css.css.length / 1024).toFixed(0)} KB`)
 }
-console.log(`harness: out/main.js + ${fs.readdirSync(path.join(out, "chunks")).length} chunks, ${sizes.join(", ")}`)
+console.log(`harness: out/main.js, out/embed.js + ${fs.readdirSync(path.join(out, "chunks")).length} chunks, ${sizes.join(", ")}`)
