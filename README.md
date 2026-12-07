@@ -85,6 +85,8 @@ npm run probe:load -- --base http://localhost:3107
                 # /pad first load on a cold cache: time to editable, JS/CSS loaded, build chunk sizes
 node scripts/member-flow.mjs --base http://localhost:3131
                 # The signed-in path against a local build and a throwaway local Postgres; setup is in the script's header
+node scripts/locale-flow.mjs --base http://localhost:3131
+                # Language switching, /ar and (with DATABASE_URL) the account's language, end to end
 ```
 
 The checks drive Chromium through Playwright, which is not a dependency of the app: set `PLAYWRIGHT_MODULE` to an installed `playwright` or `playwright-core`, `CHROMIUM_PATH` to a browser, and `PDF_PYTHON` to a Python with `pypdf`, `pdfplumber` and `Pillow`. `docs/check-baseline.json` and `docs/perf-baseline.json` are the recorded references; compare only on the same browser build.
