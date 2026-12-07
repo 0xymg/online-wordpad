@@ -55,6 +55,15 @@ export const GOOGLE_FONT_AXES: Record<string, string> = {
   Caveat: "wght@400;700",
 };
 
+/* Off (an embedding host's `features.googleFonts: false`): nothing is requested from Google;
+   the families fall back to the next font in their CSS stack. */
+let googleFontsEnabled = true;
+
+/** Turns Google Fonts loading on or off for this page (the editor sets it from its host). */
+export function setGoogleFontsEnabled(enabled: boolean): void {
+  googleFontsEnabled = enabled;
+}
+
 /* Families whose stylesheet <link> has already been injected this page. */
 const loadedFamilies = new Set<string>();
 const familyStylesheets = new Map<string, Promise<boolean>>();
@@ -79,7 +88,7 @@ function fontStylesheetUrl(family: string, axes: string): string {
  */
 export function ensureEditorFont(cssFontFamily: string): void {
   if (typeof document === "undefined") return;
-  if (!cssFontFamily) return;
+  if (!cssFontFamily || !googleFontsEnabled) return;
 
   const family = primaryFamily(cssFontFamily);
   if (!family || SYSTEM_FAMILIES.has(family.toLowerCase())) return;
@@ -106,7 +115,7 @@ export function ensureEditorFont(cssFontFamily: string): void {
  */
 export function ensureFontsInHtml(html: string): void {
   if (typeof document === "undefined") return;
-  if (!html) return;
+  if (!html || !googleFontsEnabled) return;
 
   for (const family of Object.keys(GOOGLE_FONT_AXES)) {
     if (!loadedFamilies.has(family) && html.includes(family)) {
@@ -118,7 +127,7 @@ export function ensureFontsInHtml(html: string): void {
 /** Wait for requested stylesheet discovery before a measurement's fonts.ready
  * barrier. Merely inserting a stylesheet does not start FontFaceSet loading. */
 export async function waitForEditorFontStyles(cssValues: readonly string[]): Promise<void> {
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined" || !googleFontsEnabled) return;
   const pending: Promise<boolean>[] = [];
   for (const value of new Set(cssValues)) {
     ensureEditorFont(value);

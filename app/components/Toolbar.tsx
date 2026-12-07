@@ -20,7 +20,7 @@ import ColorPicker from "./ColorPicker";
 import { ensureEditorFont } from "@/lib/editor-fonts";
 import { DEFAULT_DOCUMENT_FONT, DEFAULT_DOCUMENT_FONT_CSS, primaryDocumentFont } from "@/lib/document-font";
 import { useT } from "./I18nProvider";
-import type { EmojiClickData } from "emoji-picker-react";
+import type { EmojiClickData, EmojiStyle } from "emoji-picker-react";
 
 // Emoji picker is a large chunk — load it only when the popover opens.
 const EmojiPicker = lazy(() => import("emoji-picker-react"));
@@ -214,7 +214,7 @@ const HistoryGroup = memo(function HistoryGroup({ onUndo, onRedo, t, sz }: {
 // Static buttons + the emoji popover (lazy chunk) + table grid — none of it
 // depends on the selection, so it is memoized out of the per-tick render.
 const InsertGroup = memo(function InsertGroup({
-  onLinkAdd, onImageAdd, onInsertDivider, onPageBreakAdd, onInsertEmoji, onInsertTable, t, sz,
+  onLinkAdd, onImageAdd, onInsertDivider, onPageBreakAdd, onInsertEmoji, onInsertTable, t, sz, nativeEmoji,
 }: {
   onLinkAdd: () => void;
   onImageAdd: () => void;
@@ -224,6 +224,7 @@ const InsertGroup = memo(function InsertGroup({
   onInsertTable: (rows: number, cols: number) => void;
   t: ReturnType<typeof useT>;
   sz: number;
+  nativeEmoji?: boolean;
 }) {
   return (
     <Group label={t.toolbar.groupInsert}>
@@ -251,7 +252,9 @@ const InsertGroup = memo(function InsertGroup({
           </Tooltip>
           <PopoverContent side="bottom" align="start" className="w-auto p-0">
             <Suspense fallback={<div className="flex h-[300px] w-[300px] items-center justify-center text-sm text-muted-foreground">{t.dialog.loading}</div>}>
-              <EmojiPicker onEmojiClick={onInsertEmoji} autoFocusSearch={false} skinTonesDisabled lazyLoadEmojis />
+              {nativeEmoji
+                ? <EmojiPicker onEmojiClick={onInsertEmoji} autoFocusSearch={false} skinTonesDisabled lazyLoadEmojis emojiStyle={"native" as EmojiStyle} />
+                : <EmojiPicker onEmojiClick={onInsertEmoji} autoFocusSearch={false} skinTonesDisabled lazyLoadEmojis />}
             </Suspense>
           </PopoverContent>
         </Popover>
@@ -273,6 +276,8 @@ interface ToolbarProps {
   tick: number;
   /** Scrolled down: shrink the bar slightly to give the page more room. */
   compact?: boolean;
+  /** The emoji picker draws the system's emoji instead of loading images from a CDN. */
+  nativeEmoji?: boolean;
 }
 
 /* ── Main ────────────────────────────────────────────────────────────────── */
@@ -280,7 +285,7 @@ interface ToolbarProps {
 // must track every transaction), but unrelated Editor state (dialogs, toasts,
 // save status, word count) no longer reaches it.
 function Toolbar({
-  viewRef, schema, onInsertTable, onPageBreakAdd, onLinkAdd, onImageAdd, tick, compact,
+  viewRef, schema, onInsertTable, onPageBreakAdd, onLinkAdd, onImageAdd, tick, compact, nativeEmoji,
 }: ToolbarProps) {
   const t = useT();
   const blockLabel = (value: string) =>
@@ -530,6 +535,7 @@ function Toolbar({
         onInsertTable={onInsertTable}
         t={t}
         sz={sz}
+        nativeEmoji={nativeEmoji}
       />
 
     </div>
