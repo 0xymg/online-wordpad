@@ -21,6 +21,6 @@
 /* The column renderer places the measured rule on its physical fragment. */
 .ProseMirror [data-column-block] > .pm-endnote-separator { visibility: hidden; }
 
-.pm-page { --note-separator-ink: #000; }
-.dark .pm-page { --note-separator-ink: #e8e8e8; }
+.pm-page { --note-separator-ink: var(--docs-page-text); }
+/* Printed and PDF sheets keep black ink. */
 .edtr-print-sheet .pm-page { --note-separator-ink: #000; }

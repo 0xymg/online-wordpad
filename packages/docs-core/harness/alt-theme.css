@@ -1,0 +1,132 @@
+/* A second, neutral theme for the harness (npm run harness:docs-core -- --theme alt): a slate and
+   indigo palette with rounded corners, set up the way a host other than wordpad.info would do it.
+   build.mjs compiles it with stock Tailwind, tw-animate-css and the package's Tailwind preset
+   (dist/tailwind.css), and the page loads it instead of dist/docs-theme.css, so every --docs-*
+   variable below is the host's own. build.mjs fails if one the default theme declares is missing. */
+
+@custom-variant dark (&:is(.dark *));
+
+/* ── Host tokens (shadcn names) ── */
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2ff;
+  --secondary-foreground: #312e81;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e0e7ff;
+  --accent-foreground: #312e81;
+  --destructive: #dc2626;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #6366f1;
+}
+.dark {
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --card: #1e293b;
+  --card-foreground: #e2e8f0;
+  --popover: #1e293b;
+  --popover-foreground: #e2e8f0;
+  --primary: #818cf8;
+  --primary-foreground: #0f172a;
+  --secondary: #1e1b4b;
+  --secondary-foreground: #e0e7ff;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #312e81;
+  --accent-foreground: #e0e7ff;
+  --destructive: #f87171;
+  --border: #334155;
+  --input: #475569;
+  --ring: #818cf8;
+}
+
+/* ── The editor's variables, mapped to this palette (plain values, light on :root) ── */
+:root {
+  --docs-shell-bg: #eef2f7;
+  --docs-page-bg: #ffffff;
+  --docs-page-text: #0f172a;
+  --docs-page-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.08);
+  --docs-page-bleed: 24px;
+  --docs-page-gap-shadow: inset 0 10px 8px -10px rgba(15, 23, 42, 0.25), inset 0 -10px 8px -10px rgba(15, 23, 42, 0.25);
+  --docs-section-sheet-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.08);
+  --docs-page-number: #64748b;
+  --docs-ui-font: system-ui, sans-serif;
+  --docs-link: #4f46e5;
+  --docs-table-border: #cbd5e1;
+  --docs-table-header-bg: #f1f5f9;
+  --docs-code-bg: #f1f5f9;
+  --docs-blockquote-border: #a5b4fc;
+  --docs-blockquote-text: #475569;
+  --docs-rule: #cbd5e1;
+  --docs-field-bg: rgba(99, 102, 241, 0.08);
+  --docs-find-match: rgba(250, 204, 21, 0.45);
+  --docs-find-current: rgba(249, 115, 22, 0.6);
+  --docs-cell-selection: rgba(99, 102, 241, 0.18);
+  --docs-column-resize: #6366f1;
+  --docs-selection: #4f46e5;
+  --docs-selection-halo: rgba(79, 70, 229, 0.2);
+  --docs-control-bg: #ffffff;
+  --docs-control-text: #312e81;
+  --docs-image-guide: #0d9488;
+  --docs-drag-handle: #94a3b8;
+  --docs-drag-handle-hover: #475569;
+  --docs-drag-handle-hover-bg: #e2e8f0;
+  --docs-drag-handle-active: #1e293b;
+  --docs-section-marker: #64748b;
+  --docs-error: #dc2626;
+  --docs-warning-text: #b45309;
+  --docs-warning-bg: #fffbeb;
+  --docs-warning-border: #f59e0b;
+  --docs-start-bg: #eef2f7;
+  --docs-start-header-bg: rgb(255 255 255 / 92%);
+}
+.dark {
+  --docs-shell-bg: #0b1220;
+  --docs-page-bg: #1e293b;
+  --docs-page-text: #e2e8f0;
+  --docs-page-shadow: 0 0 0 1px rgba(148, 163, 184, 0.15), 0 10px 30px rgba(0, 0, 0, 0.5);
+  --docs-page-bleed: 34px;
+  --docs-page-gap-shadow: inset 0 1px 0 0 rgba(148, 163, 184, 0.15), inset 0 -1px 0 0 rgba(148, 163, 184, 0.15), inset 0 14px 12px -12px rgba(0, 0, 0, 0.6), inset 0 -14px 12px -12px rgba(0, 0, 0, 0.6);
+  --docs-section-sheet-shadow: 0 0 0 1px rgba(148, 163, 184, 0.15), 0 10px 30px rgba(0, 0, 0, 0.5);
+  --docs-page-number: #94a3b8;
+  --docs-link: #a5b4fc;
+  --docs-table-border: #475569;
+  --docs-table-header-bg: #273449;
+  --docs-code-bg: rgba(148, 163, 184, 0.15);
+  --docs-blockquote-border: #6366f1;
+  --docs-blockquote-text: #cbd5e1;
+  --docs-rule: #475569;
+  --docs-cell-selection: rgba(129, 140, 248, 0.25);
+  --docs-selection: #818cf8;
+  --docs-control-bg: #1e293b;
+  --docs-control-text: #e0e7ff;
+  --docs-image-guide: #2dd4bf;
+  --docs-drag-handle-hover: #cbd5e1;
+  --docs-drag-handle-hover-bg: #334155;
+  --docs-drag-handle-active: #e2e8f0;
+  --docs-section-marker: #94a3b8;
+  --docs-error: #f87171;
+  --docs-warning-text: #fbbf24;
+  --docs-warning-bg: #422006;
+  --docs-start-bg: #0b1220;
+  --docs-start-header-bg: rgb(15 23 42 / 92%);
+}
+
+/* ── Host base layer, as shadcn sets it up ── */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

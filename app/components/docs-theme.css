@@ -1,0 +1,92 @@
+/* The editor's default theme: every --docs-* variable the @edtr/docs-core stylesheets read,
+   with wordpad.info's light values on :root and its dark values on .dark. It ships as
+   dist/docs-theme.css; a host may load it as is, load it and override some variables, or
+   replace it with its own mapping (see packages/docs-core/README.md).
+
+   Keep light values on :root and dark ones on .dark. The PDF snapshot and the print iframe
+   copy the page's stylesheets into a bare <html> without the .dark class, and lib/print-style.ts
+   pins the document colours there (page, text, links, tables, code, quotes, rules, fields,
+   page numbers) to the light values below, so printed and exported documents do not follow
+   the screen theme. Declare plain values here, not var(--host-token): a variable resolves
+   var() where it is declared, so an alias on :root would not follow a token that the host
+   redefines further down the tree.
+
+   The editor's chrome (menus, dialogs, toolbar, rulers) already uses the shadcn variables
+   (--background, --foreground, --muted, --border, --ring, …) and Tailwind's dark variant;
+   these variables cover what those cannot express. */
+
+:root {
+  /* Surfaces */
+  --docs-shell-bg: #f5f6f8;            /* the scrolling area behind the pages */
+  --docs-page-bg: #ffffff;             /* the sheet of paper */
+  --docs-page-text: #000;              /* body text on the sheet */
+  --docs-page-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  --docs-page-bleed: 14px;             /* how far --docs-page-shadow reaches sideways */
+  --docs-page-gap-shadow:              /* the page edges either side of a page gap */
+    inset 0 8px 6px -8px rgba(0, 0, 0, 0.3),
+    inset 0 -8px 6px -8px rgba(0, 0, 0, 0.3);
+  --docs-section-sheet-shadow: 0 2px 8px rgba(0,0,0,.18); /* sheets of mixed-size sections */
+  --docs-page-number: #777;
+  --docs-ui-font: ui-sans-serif, system-ui, sans-serif; /* ruler numbers */
+
+  /* Document content on screen */
+  --docs-link: #0078D7;
+  --docs-table-border: #bbb;
+  --docs-table-header-bg: #f0f0f0;
+  --docs-code-bg: #f4f4f4;
+  --docs-blockquote-border: #ccc;
+  --docs-blockquote-text: #555;
+  --docs-rule: #c4c4c4;                /* horizontal rule */
+  --docs-field-bg: #8881;              /* field shading (page numbers, dates in headers) */
+
+  /* Editing marks */
+  --docs-find-match: rgba(250, 204, 21, 0.45);
+  --docs-find-current: rgba(249, 115, 22, 0.6);
+  --docs-cell-selection: rgba(200, 220, 255, 0.4);
+  --docs-column-resize: #7ab0d4;
+  --docs-selection: #3b82f6;           /* selected image or text box: outline, handles */
+  --docs-selection-halo: rgba(59, 130, 246, 0.2);
+  --docs-control-bg: #fff;             /* resize handle rims, text box buttons */
+  --docs-control-text: #172554;        /* text box buttons */
+  --docs-image-guide: #008154;         /* image centre guides while dragging */
+  --docs-drag-handle: #aaa;            /* table drag handle */
+  --docs-drag-handle-hover: #555;
+  --docs-drag-handle-hover-bg: #e8e8e8;
+  --docs-drag-handle-active: #333;
+  --docs-section-marker: #64748b;
+  --docs-error: #dc2626;               /* broken cross-reference underline */
+  --docs-warning-text: #b45309;        /* text box overflow warning */
+  --docs-warning-bg: #fffbeb;
+  --docs-warning-border: #f59e0b;
+
+  /* Start screen (and wordpad.info's auth pages) */
+  --docs-start-bg: #f5f6f8;
+  --docs-start-header-bg: rgb(255 255 255 / 95%);
+}
+
+.dark {
+  --docs-shell-bg: #141414;
+  --docs-page-bg: #262626;
+  --docs-page-text: #e8e8e8;
+  --docs-page-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 30px rgba(0, 0, 0, 0.6);
+  --docs-page-bleed: 34px;
+  --docs-page-gap-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 14px 12px -12px rgba(0, 0, 0, 0.7),
+    inset 0 -14px 12px -12px rgba(0, 0, 0, 0.7);
+  --docs-page-number: #9a9a9a;
+
+  --docs-link: #7eb6ff;
+  --docs-table-border: rgba(255, 255, 255, 0.18);
+  --docs-table-header-bg: rgba(255, 255, 255, 0.06);
+  --docs-code-bg: rgba(255, 255, 255, 0.08);
+  --docs-blockquote-border: rgba(255, 255, 255, 0.25);
+  --docs-blockquote-text: #c9c9c9;
+
+  --docs-image-guide: #49e1a5;
+  --docs-section-marker: #cbd5e1;
+
+  --docs-start-bg: #1b1b1b;
+  --docs-start-header-bg: rgb(27 27 27 / 95%);
+}

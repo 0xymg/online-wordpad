@@ -8,15 +8,19 @@
 //   JS     esbuild from packages/docs-core/src/index.ts, ESM with code splitting (the editor's import()s
 //          stay separate chunks), minified, every dependency bundled except React. Repo .ts/.tsx files go
 //          through Babel with babel-plugin-react-compiler first, as Next's reactCompiler does.
-//   CSS    docs-core.css: every stylesheet the editor imports, in Next's order (STYLESHEETS below).
+//   CSS    docs-core.css: every stylesheet the editor imports, in Next's order (STYLESHEETS below). It reads
+//          its colours from --docs-* variables; docs-theme.css (app/components/docs-theme.css, copied as is)
+//          is the default theme that declares them. tailwind.css (packages/docs-core/tailwind.css, copied
+//          as is) is the source preset for a host's Tailwind entry.
 //   fonts  fonts/Carlito-*.woff2 + fonts.css (Carlito @font-face from app/globals.css, relative URLs) and
 //          fonts/pdf/ (the PDF exporter's search fonts and their licences, for EditorHost.assets.pdfFontUrl).
 //   i18n   catalogues/<locale>.json: each dictionary's string entries (function entries are not data).
 //   types  tsc declarations of the closure under types/ (with @/ paths made relative) and index.d.ts.
 //   meta   build.json {name, version, commit, dirty} and manifest.txt (every file in dist, sorted).
 // It fails when an output mentions next/, better-auth or process.env, when the React Compiler left no
-// trace, when another language's dictionary is reachable from index.js without import(), or when the
-// editor imports a stylesheet STYLESHEETS does not list. No timestamps: two builds of one tree are equal.
+// trace, when another language's dictionary is reachable from index.js without import(), when the
+// editor imports a stylesheet STYLESHEETS does not list, or when docs-core.css reads a --docs-* variable
+// that docs-theme.css does not declare on :root. No timestamps: two builds of one tree are equal.
 import fs from "node:fs"
 import path from "node:path"
 import { createRequire } from "node:module"
@@ -35,7 +39,8 @@ const rel = (f) => path.relative(root, f).split(path.sep).join("/")
 // React stays with the host (one React per page); everything else ships inside dist.
 const EXTERNAL = ["react", "react-dom", "react/jsx-runtime", "react/compiler-runtime", "react-dom/client"]
 // The editor's stylesheets in the order Next loads them: editor.css is the first import of Editor.tsx,
-// then its feature stylesheets in import order, then the image cropper's (lazy, LazyCropper.tsx).
+// then its feature stylesheets in import order, the start screen's (GLOBAL_STYLESHEETS), then the image
+// cropper's (lazy, LazyCropper.tsx).
 const STYLESHEETS = [
   "app/components/editor.css",
   "lib/tab-layout.css",
@@ -43,10 +48,17 @@ const STYLESHEETS = [
   "app/components/notes.css",
   "app/components/section-markers.css",
   "app/components/text-box.css",
+  "app/components/welcome.css",
   "node_modules/react-advanced-cropper/dist/style.css",
 ]
+// Package stylesheets that wordpad.info loads with its global styles (RootDocument.tsx) instead of from
+// the component that uses them, so that a stylesheet shared with site pages is not split into its own
+// CSS request. They ship in docs-core.css like the others; the import check below skips them.
+const GLOBAL_STYLESHEETS = ["app/components/welcome.css"]
 // Dictionaries that must stay behind import() (lib/i18n/index.ts).
 const LAZY_DICTIONARIES = ["lib/i18n/tr.ts", "lib/i18n/zh.ts", "lib/i18n/fr.ts", "lib/i18n/ar.ts"]
+// The default theme: every --docs-* variable docs-core.css reads, light on :root, dark on .dark.
+const THEME = "app/components/docs-theme.css"
 const FORBIDDEN_OUTPUT = ["next/", "better-auth", "process.env"]
 
 function fail(message) {
@@ -180,7 +192,7 @@ const js = await esbuild.build({
 }
 
 const unlisted = [...importedStylesheets].filter((f) => !STYLESHEETS.includes(f))
-const unused = STYLESHEETS.filter((f) => !importedStylesheets.has(f))
+const unused = STYLESHEETS.filter((f) => !importedStylesheets.has(f) && !GLOBAL_STYLESHEETS.includes(f))
 if (unlisted.length || unused.length) {
   fail(`the editor's stylesheets changed; update STYLESHEETS (unlisted: ${unlisted.join(", ") || "none"}; no longer imported: ${unused.join(", ") || "none"})`)
 }
@@ -231,6 +243,28 @@ await esbuild.build({
   logLevel: "warning",
   plugins: [dropReference],
 })
+
+// The default theme and the Tailwind preset ship as written (a host may read the theme to write its own
+// mapping). Every variable the stylesheets read must have a light value on :root: the PDF and print
+// iframes see only :root.
+{
+  const theme = fs.readFileSync(path.join(root, THEME), "utf8")
+  fs.writeFileSync(path.join(dist, "docs-theme.css"), theme)
+  fs.copyFileSync(path.join(pkgDir, "tailwind.css"), path.join(dist, "tailwind.css"))
+  const declared = (selector) => {
+    const block = theme.replace(/\/\*[\s\S]*?\*\//g, "").match(new RegExp(`(^|\\n)${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`))
+    if (!block) fail(`${THEME} has no ${selector} block`)
+    return new Set([...block[2].matchAll(/(--docs-[\w-]+)\s*:/g)].map((m) => m[1]))
+  }
+  const light = declared(":root"), dark = declared(".dark")
+  const used = new Set([...fs.readFileSync(path.join(dist, "docs-core.css"), "utf8").matchAll(/var\((--docs-[\w-]+)/g)].map((m) => m[1]))
+  const missing = [...used].filter((v) => !light.has(v))
+  const darkOnly = [...dark].filter((v) => !light.has(v))
+  const unused = [...light].filter((v) => !used.has(v))
+  if (missing.length) fail(`docs-core.css reads variables ${THEME} does not declare on :root: ${missing.join(", ")}`)
+  if (darkOnly.length) fail(`${THEME} declares on .dark only: ${darkOnly.join(", ")}`)
+  if (unused.length) fail(`${THEME} declares variables docs-core.css does not read: ${unused.join(", ")}`)
+}
 
 // ── Fonts ───────────────────────────────────────────────────────────────────────────────────────────
 fs.mkdirSync(path.join(dist, "fonts/pdf"), { recursive: true })

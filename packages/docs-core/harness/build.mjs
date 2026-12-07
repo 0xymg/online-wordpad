@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 // Bundles the harness (main.tsx + the BUILT ../dist + React from node_modules) into out/, and compiles
-// its Tailwind stylesheet: the theme blocks of app/globals.css plus the utilities the dist JS uses.
+// its two Tailwind stylesheets, both with the utilities the dist JS uses:
+//   harness.css      wordpad.info's theme: the theme blocks of app/globals.css (with shadcn/tailwind.css);
+//                    the page adds dist/docs-theme.css.
+//   harness-alt.css  a second theme set up as another host would: stock Tailwind, tw-animate-css, the
+//                    package's preset (dist/tailwind.css) and alt-theme.css (its tokens and --docs-*).
 // Run `npm run build:docs-core` first.   node packages/docs-core/harness/build.mjs
 import fs from "node:fs"
 import path from "node:path"
@@ -52,8 +56,31 @@ const source = [
   `@import "shadcn/tailwind.css";`,
   ...theme,
 ].join("\n\n")
-const from = path.join(out, "harness.src.css")
-fs.writeFileSync(from, source)
-const css = await postcss([tailwind({ base: root, optimize: { minify: true } })]).process(source, { from, to: path.join(out, "harness.css") })
-fs.writeFileSync(path.join(out, "harness.css"), css.css)
-console.log(`harness: out/main.js + ${fs.readdirSync(path.join(out, "chunks")).length} chunks, harness.css ${(css.css.length / 1024).toFixed(0)} KB`)
+// The second theme must declare every variable of the default theme (light values on :root).
+{
+  const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "")
+  const rootVars = (css) => new Set([...strip(css).matchAll(/(^|\n):root\s*\{([^}]*)\}/g)].flatMap((m) => [...m[2].matchAll(/(--docs-[\w-]+)\s*:/g)].map((v) => v[1])))
+  const wanted = rootVars(fs.readFileSync(path.join(here, "../dist/docs-theme.css"), "utf8"))
+  const have = rootVars(fs.readFileSync(path.join(here, "alt-theme.css"), "utf8"))
+  const missing = [...wanted].filter((v) => !have.has(v))
+  if (missing.length) {
+    console.error(`harness: alt-theme.css does not declare ${missing.join(", ")} on :root`)
+    process.exit(1)
+  }
+}
+const alt = [
+  `@import "tailwindcss" source(none);`,
+  `@import "tw-animate-css";`,
+  `@import "../alt-theme.css";`,
+  `@import "../../dist/tailwind.css";`,
+  `@source "../../dist/**/*.js";`,
+].join("\n")
+const sizes = []
+for (const [name, text] of [["harness", source], ["harness-alt", alt]]) {
+  const from = path.join(out, `${name}.src.css`)
+  fs.writeFileSync(from, text)
+  const css = await postcss([tailwind({ base: root, optimize: { minify: true } })]).process(text, { from, to: path.join(out, `${name}.css`) })
+  fs.writeFileSync(path.join(out, `${name}.css`), css.css)
+  sizes.push(`${name}.css ${(css.css.length / 1024).toFixed(0)} KB`)
+}
+console.log(`harness: out/main.js + ${fs.readdirSync(path.join(out, "chunks")).length} chunks, ${sizes.join(", ")}`)

@@ -1,0 +1,36 @@
+/* The start screen's enter/exit transitions and its neutral surfaces, which the
+   auth pages and account settings share. Imported by every file that uses these
+   classes: WelcomeScreen.tsx (so they ship in @edtr/docs-core), AuthPageClient.tsx
+   and AccountSettings.tsx. Moved from app/globals.css; the colours come from
+   docs-theme.css (--docs-start-bg, --docs-start-header-bg). */
+
+/* ── Start screen (welcome) geçişleri ── */
+/* EXIT_MS in WelcomeScreen.tsx must match the fade-out duration. */
+@keyframes welcome-in {
+  from { opacity: 0; transform: scale(1.015); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes welcome-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.99); }
+}
+.welcome-screen-in {
+  animation: welcome-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.welcome-screen-out {
+  animation: welcome-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+/* Auth screens share the welcome screen's neutral surfaces. */
+.welcome-classic,
+.auth-page {
+  background: var(--docs-start-bg);
+}
+.welcome-classic-header {
+  background: var(--docs-start-header-bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-screen-in,
+  .welcome-screen-out { animation-duration: 1ms; }
+}

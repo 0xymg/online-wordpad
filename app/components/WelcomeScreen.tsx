@@ -84,7 +84,7 @@ function StripChevron({ side, show, onClick, label }: {
     </button>
   );
 }
-/** Keep in sync with the fade-out duration of .welcome-screen below. */
+/** Keep in sync with the fade-out duration of .welcome-screen-out (welcome.css). */
 const EXIT_MS = 220;
 
 function TemplateThumb({ html }: { html: string }) {

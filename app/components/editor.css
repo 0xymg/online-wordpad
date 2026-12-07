@@ -2,8 +2,10 @@
    tables, images, find highlights, start-screen strips and template thumbnails,
    and their dark-mode surfaces. Imported by Editor.tsx (and the landing hero,
    which borrows .pm-page through ToolbarPreviewClient.tsx), so they ship with the
-   editor in @edtr/docs-core. Moved verbatim from app/globals.css; globals.css keeps
-   the theme variables, fonts, base layer and site-wide rules. */
+   editor in @edtr/docs-core. Moved from app/globals.css; globals.css keeps the theme
+   variables, fonts, base layer and site-wide rules. Colours come from the --docs-*
+   variables of docs-theme.css (light on :root, dark on .dark); the few .dark rules
+   left here set what light mode leaves to inheritance or the user's paper colour. */
 
 /* Emits nothing. It makes Next run this file through Tailwind's Lightning CSS pass,
    as it did inside globals.css, which adds the color-mix() fallbacks the ruler ticks
@@ -123,7 +125,7 @@
   --editor-padding-top: 40px;
   --editor-padding-bottom: 60px;
   flex: 1;
-  background: #f5f6f8;
+  background: var(--docs-shell-bg);
   padding: var(--editor-padding-top) 0 var(--editor-padding-bottom);
   overflow-y: auto;
   /* Page spacers are replaced after measuring. They must not become browser
@@ -195,7 +197,8 @@
   bottom: 8px;
   left: 0;
   translate: -50% 0;
-  font: 9px/10px var(--font-geist-sans, sans-serif);
+  /* The fallback keeps the font shorthand valid (and the 9px size) without a theme. */
+  font: 9px/10px var(--docs-ui-font, sans-serif);
   font-variant-numeric: tabular-nums;
 }
 .edtr-ruler-tab, .edtr-ruler-indent {
@@ -244,13 +247,14 @@
   --page-h: 1123px;
   /* How far the page's drop shadow reaches sideways; the pagination gap
      bleeds this far past the page so the shadow doesn't cross it. */
-  --page-bleed: 14px;
-  background: #ffffff;
+  /* The fallback keeps the gap margins (calc) valid without a theme. */
+  --page-bleed: var(--docs-page-bleed, 14px);
+  background: var(--docs-page-bg);
   width: var(--page-w);
   min-height: var(--page-h);
   margin: 0 auto;
   padding: var(--page-margin-top, var(--page-margin)) var(--page-margin-right, var(--page-margin)) var(--page-margin-bottom, var(--page-margin)) var(--page-margin-left, var(--page-margin));
-  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  box-shadow: var(--docs-page-shadow);
   overflow: visible;
   /* Keep image stacking inside the page, below editor chrome and popovers. */
   isolation: isolate;
@@ -286,7 +290,7 @@
   font-family: Calibri, Carlito, Arial, sans-serif;
   font-size: 9pt;
   line-height: 1;
-  color: #777;
+  color: var(--docs-page-number);
   user-select: none;
   pointer-events: none;
 }
@@ -303,7 +307,6 @@
 }
 .pm-page-number-edge.pm-page-number-top { top: 0; }
 .pm-page-number-edge.pm-page-number-bottom { bottom: 0; }
-.dark .pm-page-number { color: #9a9a9a; }
 
 /* ── ProseMirror içerik ── */
 .pm-page .ProseMirror {
@@ -312,7 +315,7 @@
   font-family: Calibri, Carlito, Arial, sans-serif;
   font-size: 12pt;
   line-height: 1.5;
-  color: #000;
+  color: var(--docs-page-text);
 }
 
 /* ── Yatay şerit: kaydırma çubuğu gizli, gezinme chevron'larla ── */
@@ -330,7 +333,8 @@
   pointer-events: none;
 }
 .pm-page-spacer-gap {
-  background: var(--shell-bg, #f5f6f8);
+  /* --shell-bg: the paper colour the user picked (light mode only), set inline on .editor-shell. */
+  background: var(--shell-bg, var(--docs-shell-bg));
   box-sizing: border-box;
   /* Cover the page's own drop shadow on both sides of the gap. */
   padding: 0 var(--page-bleed);
@@ -338,26 +342,18 @@
 /* Fake the bottom edge of the closing page and the top edge of the next. */
 .pm-page-spacer-edge {
   height: 100%;
-  box-shadow:
-    inset 0 8px 6px -8px rgba(0, 0, 0, 0.3),
-    inset 0 -8px 6px -8px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--docs-page-gap-shadow);
 }
-.dark .pm-page-spacer-gap { background: #141414 !important; }
-.dark .pm-page-spacer-edge {
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    inset 0 -1px 0 0 rgba(255, 255, 255, 0.08),
-    inset 0 14px 12px -12px rgba(0, 0, 0, 0.7),
-    inset 0 -14px 12px -12px rgba(0, 0, 0, 0.7);
-}
+/* Dark mode ignores the light paper colour the user picked. */
+.dark .pm-page-spacer-gap { background: var(--docs-shell-bg) !important; }
 
 /* Find & Replace highlights */
 .search-match {
-  background-color: rgba(250, 204, 21, 0.45);
+  background-color: var(--docs-find-match);
   border-radius: 2px;
 }
 .search-match-current {
-  background-color: rgba(249, 115, 22, 0.6);
+  background-color: var(--docs-find-current);
 }
 
 .pm-page.ProseMirror {
@@ -366,7 +362,7 @@
   font-family: Calibri, Carlito, Arial, sans-serif;
   font-size: 12pt;
   line-height: 1.5;
-  color: #000;
+  color: var(--docs-page-text);
 }
 
 .pm-page .ProseMirror p,
@@ -440,10 +436,10 @@
 
 .pm-page .ProseMirror blockquote,
 .pm-page blockquote {
-  border-inline-start: 3px solid #ccc;
+  border-inline-start: 3px solid var(--docs-blockquote-border);
   margin-inline-start: 0;
   padding-inline-start: 1em;
-  color: #555;
+  color: var(--docs-blockquote-text);
 }
 
 .pm-page .ProseMirror strong { font-weight: bold; }
@@ -453,13 +449,13 @@
 
 .pm-page .ProseMirror code {
   font-family: "Courier New", monospace;
-  background: #f4f4f4;
+  background: var(--docs-code-bg);
   padding: 0 3px;
   border-radius: 2px;
 }
 
 .pm-page .ProseMirror pre {
-  background: #f4f4f4;
+  background: var(--docs-code-bg);
   padding: 1em;
   border-radius: 4px;
   overflow-x: auto;
@@ -467,7 +463,7 @@
 
 .pm-page .ProseMirror hr {
   border: 0;
-  border-top: 1px solid #c4c4c4;
+  border-top: 1px solid var(--docs-rule);
   margin: 10px 0;
 }
 
@@ -512,7 +508,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #aaa;
+  color: var(--docs-drag-handle);
   cursor: grab;
   border-radius: 3px;
   opacity: 0;
@@ -526,14 +522,14 @@
 }
 
 .pm-table-drag-handle:hover {
-  color: #555;
-  background: #e8e8e8;
+  color: var(--docs-drag-handle-hover);
+  background: var(--docs-drag-handle-hover-bg);
 }
 
 .pm-table-drag-handle:active,
 .pm-table-wrapper.pm-table-dragging .pm-table-drag-handle {
   cursor: grabbing;
-  color: #333;
+  color: var(--docs-drag-handle-active);
 }
 
 .pm-table-wrapper.pm-table-dragging {
@@ -552,7 +548,7 @@
 
 .pm-page .ProseMirror th,
 .pm-page .ProseMirror td {
-  border: 1px solid #bbb;
+  border: 1px solid var(--docs-table-border);
   padding: 6px 10px;
   vertical-align: top;
   min-width: 40px;
@@ -560,12 +556,12 @@
 }
 
 .pm-page .ProseMirror th {
-  background: #f0f0f0;
+  background: var(--docs-table-header-bg);
   font-weight: bold;
 }
 
 .pm-page .ProseMirror .selectedCell::after {
-  background: rgba(200, 220, 255, 0.4);
+  background: var(--docs-cell-selection);
   content: "";
   inset: 0;
   pointer-events: none;
@@ -574,7 +570,7 @@
 }
 
 .pm-page .ProseMirror .column-resize-handle {
-  background-color: #7ab0d4;
+  background-color: var(--docs-column-resize);
   bottom: -2px;
   pointer-events: none;
   position: absolute;
@@ -592,7 +588,7 @@
 
 /* ── Link ── */
 .pm-page .ProseMirror a {
-  color: #0078D7;
+  color: var(--docs-link);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -603,9 +599,9 @@
 }
 
 .pm-page .ProseMirror img.ProseMirror-selectednode {
-  outline: 2px solid #3b82f6 !important;
+  outline: 2px solid var(--docs-selection) !important;
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 0 0 2px var(--docs-selection-halo);
 }
 
 .pm-page .ProseMirror .pm-image-wrapper {
@@ -617,7 +613,7 @@
 
 .pm-page .ProseMirror .pm-image-wrapper:not([data-position="page"]).is-selected,
 .pm-page .ProseMirror .pm-image-wrapper[data-position="page"]:not([data-text-plane="behind"]).is-selected > .pm-image-frame {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--docs-selection);
   outline-offset: 2px;
 }
 
@@ -627,7 +623,7 @@
   position: absolute;
   display: none;
   pointer-events: none;
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--docs-selection);
   outline-offset: 2px;
   /* Scoped to the isolated paper stack, above its bounded image layer bands. */
   z-index: 1000002;
@@ -636,14 +632,13 @@
 .pm-image-selection-frame .pm-image-handle { pointer-events: auto; }
 .pm-image-frame > img { cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
 .pm-image-dragging > .pm-image-frame { opacity: 0.3; }
-.pm-image-drag-preview { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.pm-image-drag-preview { outline: 2px solid var(--docs-selection); outline-offset: 2px; }
 .pm-image-alignment-guides {
   position: fixed;
   z-index: 1001;
   pointer-events: none;
-  color: #008154;
+  color: var(--docs-image-guide);
 }
-.dark .pm-image-alignment-guides { color: #49e1a5; }
 .pm-image-alignment-guides span { position: absolute; }
 .pm-image-alignment-guides [data-image-center-guide="x"] {
   inset: 0 auto 0 50%;
@@ -662,8 +657,8 @@
   position: absolute;
   width: 8px;
   height: 8px;
-  background: #3b82f6;
-  border: 1px solid #fff;
+  background: var(--docs-selection);
+  border: 1px solid var(--docs-control-bg);
   border-radius: 2px;
   display: none;
   z-index: 5;
@@ -693,15 +688,12 @@
 .pm-page .ProseMirror p[style*="text-align: justify"],
 .pm-page .ProseMirror p[style*="text-align:justify"] { text-align: justify; }
 
-/* ── Dark mode surfaces ── */
-.dark .editor-shell { background: #141414 !important; }
-.dark .pm-page, .dark .edtr-editor-loading-paper {
-  background: #262626;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 30px rgba(0, 0, 0, 0.6);
-  /* The dark drop shadow is much softer/wider than the light one. */
-  --page-bleed: 34px;
-}
-/* Inverse text colours on the dark page */
+/* ── Dark mode ── */
+/* The surfaces, shadows and content colours switch through docs-theme.css. These rules
+   only cover what light mode leaves alone: the shell ignores the light paper colour the
+   user picked (an inline style), and the page, its headings, pre and code take the page
+   text colour instead of inheriting it. */
+.dark .editor-shell { background: var(--docs-shell-bg) !important; }
 .dark .pm-page,
 .dark .pm-page.ProseMirror,
 .dark .pm-page .ProseMirror,
@@ -709,15 +701,12 @@
 .dark .pm-page .ProseMirror h2,
 .dark .pm-page .ProseMirror h3,
 .dark .pm-page .ProseMirror h4 {
-  color: #e8e8e8;
+  color: var(--docs-page-text);
 }
-.dark .pm-page .ProseMirror a { color: #7eb6ff; }
-.dark .pm-page .ProseMirror th,
-.dark .pm-page .ProseMirror td { border-color: rgba(255, 255, 255, 0.18); }
-.dark .pm-page .ProseMirror th { background: rgba(255, 255, 255, 0.06); }
 .dark .pm-page .ProseMirror pre,
-.dark .pm-page .ProseMirror code { background: rgba(255, 255, 255, 0.08); color: #e8e8e8; }
-.dark .pm-page .ProseMirror blockquote { border-color: rgba(255, 255, 255, 0.25); color: #c9c9c9; }
+.dark .pm-page .ProseMirror code { color: var(--docs-page-text); }
+/* All four border colours, as before (only the inline-start border is drawn). */
+.dark .pm-page .ProseMirror blockquote { border-color: var(--docs-blockquote-border); color: var(--docs-blockquote-text); }
 
 /* Print header/footer: hidden on screen, shown by react-to-print pageStyle */
 .pm-print-header,
@@ -800,10 +789,9 @@
 
 .pm-page.pm-page-mixed { background: transparent; box-shadow: none; }
 .pm-sheet-backgrounds { position: absolute; inset: 0; pointer-events: none; }
-.pm-section-sheet { position: absolute; background: white; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.pm-section-sheet { position: absolute; background: var(--docs-page-bg); box-shadow: var(--docs-section-sheet-shadow); }
 .pm-section-number { position: absolute; }
 .pm-page-mixed > .ProseMirror { position: relative; }
-.dark .pm-section-sheet { background: #262626; }
 /* Paint mixed-size paper below behind-text artwork, while keeping page numbers
    in the normal document plane rather than trapping them behind the image. */
 .pm-page .pm-section-sheet { background: transparent; }
@@ -823,8 +811,7 @@
 
 .pm-page .pm-paginated-cell { vertical-align: top !important; }
 
-.pm-page { --sheet-bg: #fff; }
-.dark .pm-page { --sheet-bg: #262626; }
+.pm-page { --sheet-bg: var(--docs-page-bg); }
 
 .pm-paginated-source-row { height: var(--pagination-row-height) !important; }
 .pm-measuring .pm-paginated-source-row { height: var(--pagination-source-height, auto) !important; }
@@ -834,7 +821,7 @@
 .edtr-running-content table { width: 100%; border-collapse: collapse; }
 .edtr-running-content img { max-width: 100%; height: auto; }
 .edtr-running-content .ProseMirror { min-height: 4em; outline: none; }
-.edtr-document-field { display: inline; border-bottom: 1px dotted currentColor; background: #8881; padding: 0 2px; }
+.edtr-document-field { display: inline; border-bottom: 1px dotted currentColor; background: var(--docs-field-bg); padding: 0 2px; }
 .pm-running-layer { position: absolute; inset: 0; pointer-events: none; }
 @media print { .pm-running-layer { display: none !important; } }
 
