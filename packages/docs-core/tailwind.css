@@ -1,0 +1,48 @@
+/* @edtr/docs-core: Tailwind v4 source preset (dist/tailwind.css).
+
+   The editor's markup is Tailwind classes, compiled by the host's Tailwind (no second prebuilt
+   stylesheet). Import this after tailwindcss, tw-animate-css and the host's own tokens and theme,
+   then @source the vendored dist JS:
+
+     @import "tailwindcss";
+     @import "tw-animate-css";
+     @import "<host tokens and theme>";
+     @import "@edtr/docs-core/tailwind.css";
+     @source "<path to the vendored @edtr/docs-core/dist>/index.js";
+     @source "<path to the vendored @edtr/docs-core/dist>/chunks";
+
+   It holds only what those classes need beyond stock Tailwind and tw-animate-css: the shadcn
+   colour and radius names they use (bg-background, text-muted-foreground, border-input,
+   rounded-lg, …), mapped to the shadcn variables (--background, --muted-foreground, --radius, …).
+   They are `default` theme values, so a host that maps these names itself (as Mornin's theme
+   does) keeps its own mapping; this only fills names a host has not declared. It assumes the
+   host defines the shadcn variables, --radius included.
+
+   It does not define the dark variant: the host's `@custom-variant dark (&:is(.dark *));` (or
+   equivalent) is what `dark:` classes compile to. The classes use no shadcn named variants
+   (data-open: …), plugins, @utility rules or keyframes of their own. The editor's own CSS ships
+   separately (docs-core.css, plain CSS; colours from docs-theme.css or the host's --docs-*). */
+
+@theme inline default {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}

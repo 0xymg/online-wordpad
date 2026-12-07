@@ -10,7 +10,8 @@
 //          through Babel with babel-plugin-react-compiler first, as Next's reactCompiler does.
 //   CSS    docs-core.css: every stylesheet the editor imports, in Next's order (STYLESHEETS below). It reads
 //          its colours from --docs-* variables; docs-theme.css (app/components/docs-theme.css, copied as is)
-//          is the default theme that declares them.
+//          is the default theme that declares them. tailwind.css (packages/docs-core/tailwind.css, copied
+//          as is) is the source preset for a host's Tailwind entry.
 //   fonts  fonts/Carlito-*.woff2 + fonts.css (Carlito @font-face from app/globals.css, relative URLs) and
 //          fonts/pdf/ (the PDF exporter's search fonts and their licences, for EditorHost.assets.pdfFontUrl).
 //   i18n   catalogues/<locale>.json: each dictionary's string entries (function entries are not data).
@@ -239,11 +240,13 @@ await esbuild.build({
   plugins: [dropReference],
 })
 
-// The default theme ships as written (a host may read it to write its own mapping). Every variable the
-// stylesheets read must have a light value on :root: the PDF and print iframes see only :root.
+// The default theme and the Tailwind preset ship as written (a host may read the theme to write its own
+// mapping). Every variable the stylesheets read must have a light value on :root: the PDF and print
+// iframes see only :root.
 {
   const theme = fs.readFileSync(path.join(root, THEME), "utf8")
   fs.writeFileSync(path.join(dist, "docs-theme.css"), theme)
+  fs.copyFileSync(path.join(pkgDir, "tailwind.css"), path.join(dist, "tailwind.css"))
   const declared = (selector) => {
     const block = theme.replace(/\/\*[\s\S]*?\*\//g, "").match(new RegExp(`(^|\\n)${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`))
     if (!block) fail(`${THEME} has no ${selector} block`)
