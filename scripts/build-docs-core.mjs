@@ -39,7 +39,7 @@ const rel = (f) => path.relative(root, f).split(path.sep).join("/")
 // React stays with the host (one React per page); everything else ships inside dist.
 const EXTERNAL = ["react", "react-dom", "react/jsx-runtime", "react/compiler-runtime", "react-dom/client"]
 // The editor's stylesheets in the order Next loads them: editor.css is the first import of Editor.tsx,
-// then its feature stylesheets in import order, the start screen's (WelcomeScreen.tsx), then the image
+// then its feature stylesheets in import order, the start screen's (GLOBAL_STYLESHEETS), then the image
 // cropper's (lazy, LazyCropper.tsx).
 const STYLESHEETS = [
   "app/components/editor.css",
@@ -51,6 +51,10 @@ const STYLESHEETS = [
   "app/components/welcome.css",
   "node_modules/react-advanced-cropper/dist/style.css",
 ]
+// Package stylesheets that wordpad.info loads with its global styles (RootDocument.tsx) instead of from
+// the component that uses them, so that a stylesheet shared with site pages is not split into its own
+// CSS request. They ship in docs-core.css like the others; the import check below skips them.
+const GLOBAL_STYLESHEETS = ["app/components/welcome.css"]
 // Dictionaries that must stay behind import() (lib/i18n/index.ts).
 const LAZY_DICTIONARIES = ["lib/i18n/tr.ts", "lib/i18n/zh.ts", "lib/i18n/fr.ts", "lib/i18n/ar.ts"]
 // The default theme: every --docs-* variable docs-core.css reads, light on :root, dark on .dark.
@@ -188,7 +192,7 @@ const js = await esbuild.build({
 }
 
 const unlisted = [...importedStylesheets].filter((f) => !STYLESHEETS.includes(f))
-const unused = STYLESHEETS.filter((f) => !importedStylesheets.has(f))
+const unused = STYLESHEETS.filter((f) => !importedStylesheets.has(f) && !GLOBAL_STYLESHEETS.includes(f))
 if (unlisted.length || unused.length) {
   fail(`the editor's stylesheets changed; update STYLESHEETS (unlisted: ${unlisted.join(", ") || "none"}; no longer imported: ${unused.join(", ") || "none"})`)
 }

@@ -37,7 +37,7 @@ byte-identical. The build fails when:
 | Path | Contents |
 | --- | --- |
 | `index.js`, `chunks/*.js` | ES modules, minified; the editor's `import()`s (dialogs, exporters, importers, cropper, emoji picker, the tr/zh/fr/ar dictionaries) stay separate chunks. Licence comments at the end of each file |
-| `docs-core.css` | The editor's stylesheets, in Next's order: `editor.css`, `tab-layout.css`, `references.css`, `notes.css`, `section-markers.css`, `text-box.css`, `welcome.css` (start screen), then the cropper's. Colours come from `--docs-*` variables only |
+| `docs-core.css` | The editor's stylesheets, in Next's order: `editor.css`, `tab-layout.css`, `references.css`, `notes.css`, `section-markers.css`, `text-box.css`, `welcome.css` (start screen; wordpad.info loads it with its global styles rather than from `WelcomeScreen`, so a host must include `docs-core.css` itself), then the cropper's. Colours come from `--docs-*` variables only |
 | `docs-theme.css` | The default theme (`app/components/docs-theme.css`, as written): every `--docs-*` variable, wordpad.info's light values on `:root`, dark on `.dark` |
 | `tailwind.css` | The Tailwind v4 source preset for the host's Tailwind entry (`packages/docs-core/tailwind.css`, as written) |
 | `fonts.css`, `fonts/*.woff2` | Carlito (Calibri metrics), `@font-face` taken from `app/globals.css` with relative URLs |

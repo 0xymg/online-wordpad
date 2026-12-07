@@ -34,7 +34,7 @@ app/
   globals.css               → Global stiller (tema değişkenleri, fontlar, base katmanı, site kuralları)
   components/editor.css     → Editörün kendi stilleri (Editor.tsx ve landing hero’su yükler); renkler --docs-* değişkenlerinden
   components/docs-theme.css → --docs-* değişkenlerinin varsayılanları (açık :root, koyu .dark); RootDocument yükler, dist’e de gider
-  components/welcome.css    → Başlangıç ekranı geçişleri/yüzeyleri (WelcomeScreen, auth sayfaları, hesap ayarları yükler)
+  components/welcome.css    → Başlangıç ekranı geçişleri/yüzeyleri (RootDocument global stillerle yükler, ayrı CSS isteği olmasın diye; WelcomeScreen, auth sayfaları, hesap ayarları kullanır)
   sitemap.ts                → Otomatik sitemap
   (site)/pad/               → Editör sayfası (/pad)
   (site)/guides/

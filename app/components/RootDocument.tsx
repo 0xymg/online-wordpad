@@ -9,6 +9,9 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import Script from "next/script";
 import "../globals.css";
 import "./docs-theme.css";
+// The start screen's surfaces and transitions (package CSS, shared with the auth pages and account
+// settings). Loaded here with the global styles, not by each component, so it adds no CSS request.
+import "./welcome.css";
 import ArabicI18nProvider from "./ArabicI18nProvider";
 
 const geistSans = Geist({

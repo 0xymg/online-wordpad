@@ -1,6 +1,5 @@
 "use client";
 
-import "./welcome.css";
 import AccountMenu from "./AccountMenu";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { FileText, Plus, UploadSimple, X, SignIn, LinkSimple, Trash, CircleNotch, CaretLeft, CaretRight, DownloadSimple, MagnifyingGlass } from "./icons";
