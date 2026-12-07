@@ -1,7 +1,7 @@
 "use client";
 
 import { ar } from "@/lib/i18n/ar";
-import { I18nProvider } from "./I18nProvider";
+import { I18nProvider } from "./SiteI18nProvider";
 
 // Import the Arabic dictionary inside the client boundary: its interpolation
 // functions cannot be serialized as props from a Server Component.
