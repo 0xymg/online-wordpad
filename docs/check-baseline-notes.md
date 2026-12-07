@@ -45,3 +45,12 @@ regressions, which is a separate investigation.
 `check-word-font-profiles.cjs` rewrites tracked evidence files under
 `fixtures/compatibility/a7-3-fonts` when it runs; the runner lists such files in
 `modifiedTrackedFiles`. Restore them unless the change is intended.
+
+## Seen after the baseline
+
+`check-image-insertion-startup.cjs` passed twice in the baseline but fails on its own against
+052e5a5, the commit this baseline was merged as, in 12 of 12 runs (2026-12-07, same Chrome
+build): text typed after the inserted image lands in "Second line", and the dark-mode sheet
+widths differ below a pixel. It passes some runs inside a full suite run. It depends on timing,
+not on a code change; a `--compare` that reports it needs a rerun on the base commit before it
+counts as a regression.

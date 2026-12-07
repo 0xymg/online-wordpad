@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "check": "node scripts/run-checks.mjs",
-    "probe:typing": "node scripts/probe-typing.mjs"
+    "probe:typing": "node scripts/probe-typing.mjs",
+    "probe:load": "node scripts/probe-load.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

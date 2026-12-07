@@ -105,7 +105,7 @@ The [image layout plan](docs/image-layout-plan.md) tracks implementation order, 
 
 ## Deployment
 
-The repository deploys through its Vercel Git integration. Production uses `main`; configure the account environment variables in Vercel when enabling account features. Run a production build and verify the affected pages before pushing.
+Production runs on Dokploy (Hetzner) and deploys `main` automatically on every push; configure the account environment variables in Dokploy when enabling account features. Run a production build and verify the affected pages before pushing.
 
 ---
 

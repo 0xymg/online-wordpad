@@ -1,0 +1,88 @@
+// The seam between the editor and the product that embeds it. Everything the
+// editor needs from a backend, an account session or the browser's guest
+// storage goes through one `EditorHost` object, so the editor itself carries no
+// knowledge of server actions, auth or storage keys.
+//
+// Types only: no Next, server-action, auth or database imports belong here.
+// A host must be referentially stable for the editor's lifetime (a module
+// constant or a memoised object) — the editor keeps it in effects and callbacks.
+
+/** One entry of the document library. Members' lists may omit `html` until it is fetched. */
+export type EditorDocumentItem = { id: string; name: string; html?: string; folder?: string | null };
+
+/** A document as returned by `create`, with its full html. */
+export type EditorDocumentRow = { id: string; name: string; html: string; folder?: string | null };
+
+/** The signed-in library plus the body of its active document, read in one request. */
+export type EditorDocumentBootstrap = { documents: EditorDocumentItem[]; activeId: string | null };
+
+/** A member's version-history row. */
+export type EditorVersionRow = { id: string; createdAt: string };
+
+/** A guest's version snapshot, newest first in `listVersions`. */
+export type EditorGuestVersion = { t: number; html: string };
+
+/** What the guest store holds: the readable documents, the active id, and entries it could not interpret (kept verbatim on write). */
+export type EditorGuestLibrary = {
+  list: EditorDocumentItem[];
+  active: string;
+  unrecognized: unknown[];
+  /** False when nothing was stored yet (first visit). */
+  stored: boolean;
+};
+
+export type EditorUser = { id: string; name: string; email: string; emailVerified: boolean };
+
+/** Session state as the editor reads it; `user` is undefined when signed out. */
+export type EditorSessionSnapshot = { user: EditorUser | undefined; pending: boolean };
+
+export interface EditorHost {
+  /** Signed-in document storage. */
+  documents: {
+    /** Library list plus the active document's body; `activeId` asks for that document's body. Rejects when unavailable. */
+    bootstrap(activeId: string | null, signal: AbortSignal): Promise<EditorDocumentBootstrap>;
+    /** One document's body for opening it in the editor (abortable). Rejects when unavailable. */
+    fetchDocument(id: string, signal: AbortSignal): Promise<{ html: string }>;
+    /** One document's body for export/download; resolves null when it does not exist. */
+    getHtml(id: string): Promise<string | null>;
+    create(name: string, html: string): Promise<EditorDocumentRow>;
+    update(id: string, html: string): Promise<void>;
+    rename(id: string, name: string): Promise<void>;
+    remove(id: string): Promise<void>;
+  };
+  /** Signed-in version history. */
+  versions: {
+    save(documentId: string, html: string): Promise<void>;
+    list(documentId: string): Promise<EditorVersionRow[]>;
+    getHtml(versionId: string): Promise<string | null>;
+  };
+  /** Signed-in editor preferences. */
+  preferences: {
+    load(): Promise<Record<string, unknown>>;
+    save(preferences: Record<string, unknown>): Promise<void>;
+  };
+  /** The account session, as an external store (`useSyncExternalStore`). */
+  session: {
+    subscribe(onChange: () => void): () => void;
+    /** Must return the same object until the session changes. */
+    getSnapshot(): EditorSessionSnapshot;
+    signOut(): Promise<{ error: { message?: string } | null }>;
+    sendVerificationEmail(email: string): Promise<unknown>;
+  };
+  /**
+   * Signed-out storage on this device. The library methods throw on storage
+   * errors (blocked storage, quota, unreadable data) and callers decide what to
+   * swallow; the version methods never throw.
+   */
+  guestStore: {
+    loadLibrary(): EditorGuestLibrary;
+    /** Replaces the stored library with exactly these entries. */
+    writeLibrary(entries: readonly unknown[]): void;
+    writeActiveId(id: string): void;
+    /** Forgets the library and the active id (after moving them to an account). */
+    clearLibrary(): void;
+    saveVersion(documentId: string, html: string): void;
+    listVersions(documentId: string): EditorGuestVersion[];
+    removeVersions(documentId: string): void;
+  };
+}

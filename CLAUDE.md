@@ -18,7 +18,7 @@ metadata/içerik "online wordpad" anahtar kelimesini hedefler.
 
 - **URL:** https://wordpad.info
 - **Stack:** Next.js 16 · TypeScript · Tailwind v4 · ProseMirror · MDX
-- **Deploy:** Vercel
+- **Deploy:** Dokploy (Hetzner), `main` deploys automatically on push
 
 ---
 

@@ -36,7 +36,7 @@ import { paragraphStylePlugin, splitTypingBlock } from "@/lib/paragraph-style-pl
 import { printPageStyle } from "@/lib/print-style";
 import { updateRunningNumbering } from "@/lib/running-content";
 import { wrapDocumentHtml, type DocumentLayout } from "@/lib/document-layout";
-import { useEffect, useRef, useCallback, useMemo, useState, lazy, Suspense, type CSSProperties } from "react";
+import { useEffect, useRef, useCallback, useMemo, useState, useSyncExternalStore, lazy, Suspense, type CSSProperties } from "react";
 import { useReactToPrint } from "react-to-print";
 import { DOMSerializer, Node as PMNode } from "prosemirror-model";
 import { EditorState, Transaction, AllSelection, TextSelection, NodeSelection } from "prosemirror-state";
@@ -87,7 +87,6 @@ import {
 } from "./icons";
 import { cn } from "@/lib/utils";
 import { DEFAULT_DOCUMENT_FONT_CSS } from "@/lib/document-font";
-import { authClient, useSession } from "@/lib/auth-client";
 import { fixedImageWidth, imagePageAtPoint, imagePageContext, placePageImages } from "@/lib/page-image-position";
 import { centerImageOnSheet } from "@/lib/ruler-geometry";
 import { imageAnchorOnPage } from "@/lib/image-page-drag";
@@ -121,13 +120,7 @@ import { uiText } from "@/lib/i18n/ui";
 import { useT, useLocale } from "./I18nProvider";
 import { isLocale, LOCALE_TAGS, type Dictionary } from "@/lib/i18n";
 import { VARIABLE_INPUT_RULE, resolveVariable, type VariableContext } from "@/lib/doc-variables";
-import {
-  createDocument, updateDocument, renameDocument, deleteDocument,
-  getDocumentHtml, getPreferences, savePreferences,
-  saveVersion, listVersions, getVersionHtml, type DocListItem, type EditorDocumentBootstrap,
-} from "@/app/actions/user-data";
-import { saveGuestVersion, listGuestVersions, removeGuestVersions } from "@/lib/versions";
-import { readLocalDocumentIndex } from "@/lib/local-editor-documents";
+import type { EditorDocumentItem, EditorGuestLibrary, EditorHost } from "./editor-host";
 import { ensureFontsInHtml } from "@/lib/editor-fonts";
 
 
@@ -882,20 +875,11 @@ export { mySchema };
 // `html` is always present for guests (localStorage keeps full documents) but
 // optional for members: the DB list ships metadata only and each document's
 // html is fetched on demand, then cached here.
-type FileItem = { id: string; name: string; html?: string; folder?: string | null };
+type FileItem = EditorDocumentItem;
 const ZOOM_PRESETS = [50, 75, 90, 100, 110, 125, 150];
 
-const FILES_KEY = "wordpad-files";
-const ACTIVE_KEY = "wordpad-active";
 const RULER_KEY = "wordpad-ruler";
 const DEFAULT_EDITOR_BG = "#f5f6f8";
-
-async function readEditorDocuments<T>(query: URLSearchParams, signal: AbortSignal): Promise<T> {
-  const search = query.toString();
-  const response = await fetch(`/api/editor/documents${search ? `?${search}` : ""}`, { cache: "no-store", signal });
-  if (!response.ok) throw new Error("Documents unavailable");
-  return response.json();
-}
 
 function newId(): string {
   try { return crypto.randomUUID(); } catch { return `f-${Date.now()}-${Math.floor(Math.random() * 1e6)}`; }
@@ -907,27 +891,6 @@ function serializeDoc(doc: PMNode): string {
   const tmp = document.createElement("div");
   tmp.appendChild(frag);
   return wrapDocumentHtml(tmp.innerHTML, doc.attrs.layout, doc.attrs.documentModel);
-}
-
-function loadFiles(): { list: FileItem[]; active: string; unrecognized: unknown[]; stored: boolean } {
-  const raw = localStorage.getItem(FILES_KEY);
-  const stored = raw !== null;
-  const { list, unrecognized } = raw === null ? { list: [] as FileItem[], unrecognized: [] } : readLocalDocumentIndex(raw);
-  // An empty stored list means the visitor deleted everything — respect that
-  // and let the start screen offer a new document instead of conjuring one.
-  // First visit ever: a blank page, ready to type into.
-  if (!list.length && !stored) {
-    const legacy = localStorage.getItem("wordpad-content-pm");
-    const legacyTitle = localStorage.getItem("wordpad-title");
-    list.push({
-      id: newId(),
-      name: legacy ? (legacyTitle || "Untitled document") : "Untitled document",
-      html: legacy || "<p></p>",
-    });
-  }
-  let active = localStorage.getItem(ACTIVE_KEY) || "";
-  if (!list.find((f) => f.id === active)) active = list[0]?.id ?? "";
-  return { list, active, unrecognized, stored };
 }
 
 type SlashCommandId =
@@ -1143,9 +1106,12 @@ const DEFAULT_REF_CONTENT = `
 `;
 
 export default function Editor({
+  host,
   googleEnabled = false,
   initialHome = false,
 }: {
+  /** Backend, session and guest storage; must keep its identity across renders. */
+  host: EditorHost;
   googleEnabled?: boolean;
   /** True when mounted on /welcome — the start screen opens with the page. */
   initialHome?: boolean;
@@ -1202,8 +1168,9 @@ export default function Editor({
   const [startupAttempt, setStartupAttempt] = useState(0);
   const { confirm: confirmDialog, prompt: promptDialog, dialogs: askDialogs } = useAskDialogs();
   const [verifyDismissed, setVerifyDismissed] = useState(false);
-  const { data: session, isPending: sessionPending } = useSession();
-  const authUser = session?.user;
+  const { user: authUser, pending: sessionPending } = useSyncExternalStore(
+    host.session.subscribe, host.session.getSnapshot, host.session.getSnapshot,
+  );
   const isAuthed = !!authUser;
   const isAuthedRef = useRef(false);
   const prefsLoadedRef = useRef(false);
@@ -1642,11 +1609,11 @@ export default function Editor({
     if (active !== undefined) { activeIdRef.current = active; setActiveId(active); }
     if (!isAuthedRef.current) {
       try {
-        localStorage.setItem(FILES_KEY, JSON.stringify([...list, ...unrecognizedGuestFilesRef.current]));
-        if (active) localStorage.setItem(ACTIVE_KEY, active);
+        host.guestStore.writeLibrary([...list, ...unrecognizedGuestFilesRef.current]);
+        if (active) host.guestStore.writeActiveId(active);
       } catch {}
     }
-  }, []);
+  }, [host]);
 
   // Version snapshots: at most one every 5 minutes per document, taken on save.
   const maybeSnapshot = useCallback((id: string, html: string) => {
@@ -1654,9 +1621,9 @@ export default function Editor({
     const last = lastSnapAtRef.current[id] || 0;
     if (now - last < 5 * 60_000) return;
     lastSnapAtRef.current[id] = now;
-    if (isAuthedRef.current) saveVersion(id, html).catch(() => {});
-    else saveGuestVersion(id, html);
-  }, []);
+    if (isAuthedRef.current) host.versions.save(id, html).catch(() => {});
+    else host.guestStore.saveVersion(id, html);
+  }, [host]);
 
   // Persist one document's current editor state (id captured at schedule time,
   // so a pending save can never write into a different document after a switch).
@@ -1670,7 +1637,7 @@ export default function Editor({
     setFiles(list);
     if (isAuthedRef.current) {
       setSaveStatus("saving");
-      pendingCloudWrite.current = updateDocument(id, html).then(
+      pendingCloudWrite.current = host.documents.update(id, html).then(
         () => { setSaveStatus("saved"); return true; },
         () => {
           if (loadedIdRef.current === id && viewRef.current?.state.doc === state.doc && !pendingSaveRef.current) {
@@ -1682,13 +1649,13 @@ export default function Editor({
       );
     } else {
       try {
-        localStorage.setItem(FILES_KEY, JSON.stringify([...list, ...unrecognizedGuestFilesRef.current]));
+        host.guestStore.writeLibrary([...list, ...unrecognizedGuestFilesRef.current]);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
       }
     }
-  }, [maybeSnapshot]);
+  }, [host, maybeSnapshot]);
 
   const flushSave = useCallback(() => {
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
@@ -1888,7 +1855,7 @@ export default function Editor({
     const request = { id, controller: new AbortController() };
     htmlFetchRef.current = request;
     setInitialLoading(true);
-    readEditorDocuments<{ html: string }>(new URLSearchParams({ id }), request.controller.signal)
+    host.documents.fetchDocument(id, request.controller.signal)
       .then(({ html }) => {
         if (htmlFetchRef.current !== request || activeIdRef.current !== id) return;
         const list = filesRef.current.map((f) => (f.id === id ? { ...f, html } : f));
@@ -1909,7 +1876,7 @@ export default function Editor({
           setInitialLoading(false);
         }
       });
-  }, [flushSave, setDocFromHtml]);
+  }, [flushSave, host, setDocFromHtml]);
 
   // `history` = false when the switch itself came from a browser back/forward event.
   const switchFile = useCallback((id: string, history = true) => {
@@ -1965,7 +1932,7 @@ export default function Editor({
       htmlFetchRef.current = null;
       setInitialLoading(true);
       try {
-        const doc = await createDocument(name, html);
+        const doc = await host.documents.create(name, html);
         applyFiles([doc, ...list], doc.id);
         loadedIdRef.current = doc.id;
         setDocFromHtml(doc.html);
@@ -1994,7 +1961,7 @@ export default function Editor({
       lastAutoNameRef.current = null;
       const id = activeIdRef.current || newId();
       if (hasContent) {
-        saveGuestVersion(id, sourceHtml);
+        host.guestStore.saveVersion(id, sourceHtml);
         lastSnapAtRef.current[id] = Date.now();
       }
       applyFiles([{ id, name, html }], id);
@@ -2002,9 +1969,9 @@ export default function Editor({
       setDocFromHtml(html);
       setDocTitle(name);
       syncUrlToDoc(id);
-      try { localStorage.setItem(ACTIVE_KEY, id); } catch {}
+      try { host.guestStore.writeActiveId(id); } catch {}
     }
-  }, [applyFiles, confirmDialog, flushSave, setDocFromHtml, syncUrlToDoc, locale, t.dialog.replaceDocBody, t.dialog.replaceDocConfirm, t.dialog.replaceDocTitle, t.toast.createFailed]);
+  }, [applyFiles, confirmDialog, host, flushSave, setDocFromHtml, syncUrlToDoc, locale, t.dialog.replaceDocBody, t.dialog.replaceDocConfirm, t.dialog.replaceDocTitle, t.toast.createFailed]);
 
   const createFile = useCallback(() => {
     return addNewDocument(t.sidebar.untitled, "<p></p>");
@@ -2041,7 +2008,7 @@ export default function Editor({
       // confirms; only then is it removed (or restored with an error toast).
       setDeletingIds((ids) => [...ids, id]);
       try {
-        await deleteDocument(id);
+        await host.documents.remove(id);
       } catch {
         toast.error(t.toast.deleteFailed);
         return;
@@ -2049,7 +2016,7 @@ export default function Editor({
         setDeletingIds((ids) => ids.filter((x) => x !== id));
       }
     } else {
-      removeGuestVersions(id);
+      host.guestStore.removeVersions(id);
     }
 
     const nextActive = wasActive ? (list[0]?.id ?? "") : activeIdRef.current;
@@ -2069,7 +2036,7 @@ export default function Editor({
       }
     }
     toast.success(t.toast.deleted(label));
-  }, [applyFiles, clearDocUrl, confirmDialog, loadIntoEditor, openHome, setDocFromHtml, syncUrlToDoc, t]);
+  }, [applyFiles, clearDocUrl, confirmDialog, host, loadIntoEditor, openHome, setDocFromHtml, syncUrlToDoc, t]);
 
   /**
    * Resolve a document's html the same way `exportFile` does: the open document
@@ -2080,8 +2047,8 @@ export default function Editor({
     const v = viewRef.current;
     if (file.id === loadedIdRef.current && v) return serializeDoc(v.state.doc);
     if (file.html !== undefined) return file.html;
-    return await getDocumentHtml(file.id).catch(() => null);
-  }, []);
+    return await host.documents.getHtml(file.id).catch(() => null);
+  }, [host]);
 
   /** Bulk download: one .docx per selected document, delivered as a zip. */
   const downloadFiles = useCallback(async (ids: string[]) => {
@@ -2145,14 +2112,14 @@ export default function Editor({
       try {
         // Settled, not all: one failure shouldn't strand the rest in the
         // "deleting" state, and whatever did go through is really gone.
-        const results = await Promise.allSettled(targets.map((f) => deleteDocument(f.id)));
+        const results = await Promise.allSettled(targets.map((f) => host.documents.remove(f.id)));
         removed = targets.filter((_, i) => results[i].status === "fulfilled").map((f) => f.id);
         if (removed.length < targets.length) toast.error(t.toast.deleteFailed);
       } finally {
         setDeletingIds((current) => current.filter((x) => !doomed.has(x)));
       }
     } else {
-      targets.forEach((f) => removeGuestVersions(f.id));
+      targets.forEach((f) => host.guestStore.removeVersions(f.id));
       removed = targets.map((f) => f.id);
     }
     if (!removed.length) return;
@@ -2176,7 +2143,7 @@ export default function Editor({
       }
     }
     toast.success(t.toast.deletedCount(removed.length));
-  }, [applyFiles, clearDocUrl, confirmDialog, loadIntoEditor, openHome, setDocFromHtml, syncUrlToDoc, t]);
+  }, [applyFiles, clearDocUrl, confirmDialog, host, loadIntoEditor, openHome, setDocFromHtml, syncUrlToDoc, t]);
 
   // Live title input: reflect typing immediately, debounce the persisted rename.
   const renameActive = useCallback((name: string) => {
@@ -2186,11 +2153,11 @@ export default function Editor({
     if (renameTimer.current) clearTimeout(renameTimer.current);
     renameTimer.current = setTimeout(() => {
       const clean = name.trim();
-      if (clean && isAuthedRef.current) renameDocument(id, clean).catch(() => {
+      if (clean && isAuthedRef.current) host.documents.rename(id, clean).catch(() => {
         toast.error(uiText(tRef.current, "Could not save the new name — check your connection."));
       });
     }, 600);
-  }, [applyFiles]);
+  }, [applyFiles, host]);
 
   // Auto-title "Untitled" documents from their first line. Stops as soon as the
   // user renames the document manually (title no longer matches the auto value).
@@ -2221,22 +2188,22 @@ export default function Editor({
     const id = activeIdRef.current;
     if (isAuthedRef.current) {
       try {
-        const rows = await listVersions(id);
+        const rows = await host.versions.list(id);
         setVersions(rows.map((r) => ({ id: r.id, t: new Date(r.createdAt).getTime() })));
       } catch {
         setVersions([]);
       }
     } else {
-      setVersions(listGuestVersions(id).map((v, i) => ({ id: String(i), t: v.t })));
+      setVersions(host.guestStore.listVersions(id).map((v, i) => ({ id: String(i), t: v.t })));
     }
-  }, []);
+  }, [host]);
 
   const loadVersionHtml = useCallback(async (versionId: string): Promise<string | null> => {
     if (isAuthedRef.current) {
-      try { return await getVersionHtml(versionId); } catch { return null; }
+      try { return await host.versions.getHtml(versionId); } catch { return null; }
     }
-    return listGuestVersions(activeIdRef.current)[Number(versionId)]?.html ?? null;
-  }, []);
+    return host.guestStore.listVersions(activeIdRef.current)[Number(versionId)]?.html ?? null;
+  }, [host]);
 
   // Load a version's content into the preview pane of the history modal.
   const previewVersion = useCallback(async (versionId: string) => {
@@ -2260,8 +2227,8 @@ export default function Editor({
     catch { toast.error(sectionLabels(locale).unsupportedModel); return; }
     // Safety snapshot of the current state before overwriting it.
     const currentHtml = serializeDoc(v.state.doc);
-    if (isAuthedRef.current) saveVersion(id, currentHtml).catch(() => {});
-    else saveGuestVersion(id, currentHtml);
+    if (isAuthedRef.current) host.versions.save(id, currentHtml).catch(() => {});
+    else host.guestStore.saveVersion(id, currentHtml);
     lastSnapAtRef.current[id] = Date.now();
     // The restored content belongs to the active doc — supersede any pending
     // html fetch and point saves at it.
@@ -2272,7 +2239,7 @@ export default function Editor({
     if (viewRef.current) persistDoc(id, viewRef.current.state);
     setVersionsOpen(false);
     toast.success(t.toast.versionRestored);
-  }, [loadVersionHtml, persistDoc, setDocFromHtml, locale, t.toast.versionRestored]);
+  }, [host, loadVersionHtml, persistDoc, setDocFromHtml, locale, t.toast.versionRestored]);
 
   const exportFile = useCallback(async (file: FileItem, fmt: "html" | "txt" | "docx" | "rtf" | "md" | "pdf") => {
     const v = viewRef.current;
@@ -2290,7 +2257,7 @@ export default function Editor({
       html = file.html;
     } else {
       // Member doc that was never opened this session — fetch (and cache) it.
-      const fetched = await getDocumentHtml(file.id).catch(() => null);
+      const fetched = await host.documents.getHtml(file.id).catch(() => null);
       if (fetched === null) {
         toast.error(tRef.current.toast.openFailed);
         return;
@@ -2333,7 +2300,7 @@ export default function Editor({
       }
     }
     toast.success(t.toast.downloaded(`${safe}.${fmt}`));
-  }, [pageOrientation, pageMarginCm, printHeaderFooter, pageNumbers, pageNumberFormat]);
+  }, [host, pageOrientation, pageMarginCm, printHeaderFooter, pageNumbers, pageNumberFormat]);
 
   // Export the document currently open in the editor (used by the File menu).
   const pdfExportBusy = useRef(false);
@@ -2400,10 +2367,10 @@ export default function Editor({
 
   const logout = useCallback(async () => {
     await prepareAccountAction();
-    const { error } = await authClient.signOut();
+    const { error } = await host.session.signOut();
     if (error) throw new Error(error.message);
     window.location.replace("/pad");
-  }, [prepareAccountAction]);
+  }, [host, prepareAccountAction]);
 
   const openProfile = useCallback(async () => {
     await prepareAccountAction();
@@ -2475,12 +2442,12 @@ export default function Editor({
   const resendVerification = useCallback(async () => {
     if (!authUser?.email) return;
     try {
-      await authClient.sendVerificationEmail({ email: authUser.email, callbackURL: "/pad" });
+      await host.session.sendVerificationEmail(authUser.email);
       toast.success(t.toast.verificationSent);
     } catch {
       toast.error(t.toast.verificationFailed);
     }
-  }, [authUser?.email]);
+  }, [authUser?.email, host]);
 
 
   useEffect(() => {
@@ -2813,14 +2780,13 @@ export default function Editor({
       if (authUser) {
         // Request the active body and list together, outside the queue used by
         // writes and without putting preferences ahead of the document.
-        const query = new URLSearchParams(deepLinkId ? { active: deepLinkId } : {});
-        const boot = await readEditorDocuments<EditorDocumentBootstrap>(query, controller.signal);
+        const boot = await host.documents.bootstrap(deepLinkId, controller.signal);
         let docs = boot.documents;
         if (cancelled) return;
         if (!docs.length) {
           // A damaged or restricted local store must not block a cloud account.
-          let guestCopy: ReturnType<typeof loadFiles> | null = null;
-          try { guestCopy = loadFiles(); } catch {}
+          let guestCopy: EditorGuestLibrary | null = null;
+          try { guestCopy = host.guestStore.loadLibrary(); } catch {}
           const localFiles = guestCopy?.list ?? [];
           const stripped = (html: string) => html.replace(/<[^>]*>/g, "").trim();
           const hasRealContent =
@@ -2830,13 +2796,12 @@ export default function Editor({
               stripped(localFiles[0].html ?? "") !== "");
           if (hasRealContent) {
             const created = await Promise.all(
-              localFiles.map((f) => createDocument(f.name, f.html ?? "<p></p>").catch(() => null))
+              localFiles.map((f) => host.documents.create(f.name, f.html ?? "<p></p>").catch(() => null))
             );
-            docs = created.filter(Boolean) as DocListItem[];
+            docs = created.filter(Boolean) as FileItem[];
             if (!cancelled && guestCopy && !guestCopy.unrecognized.length && docs.length === localFiles.length) {
               try {
-                localStorage.removeItem(FILES_KEY);
-                localStorage.removeItem(ACTIVE_KEY);
+                host.guestStore.clearLibrary();
               } catch {}
             }
           }
@@ -2861,14 +2826,14 @@ export default function Editor({
         // a deep link and skip the start screen.
         if (deepLinked) syncUrlToDoc(deepLinked.id);
         finishStartup();
-        const prefs = await getPreferences().catch(() => null);
+        const prefs = await host.preferences.load().catch(() => null);
         if (cancelled) return;
         if (prefs) applyPreferences(prefs);
         prefsLoadedRef.current = true;
       } else {
         // Signed out: arm the start screen again for the next sign-in.
         welcomedForRef.current = null;
-        const { list, active, unrecognized, stored } = loadFiles();
+        const { list, active, unrecognized, stored } = host.guestStore.loadLibrary();
         unrecognizedGuestFilesRef.current = unrecognized;
         const deepLinked = deepLinkId ? list.find((f) => f.id === deepLinkId) : undefined;
         if (deepLinkId && !deepLinked) {
@@ -2887,8 +2852,8 @@ export default function Editor({
         try {
           const ruler = localStorage.getItem(RULER_KEY);
           if (ruler === "true" || ruler === "false") setShowRuler(ruler === "true");
-          if (!stored) localStorage.setItem(FILES_KEY, JSON.stringify(list));
-          localStorage.setItem(ACTIVE_KEY, activeId);
+          if (!stored) host.guestStore.writeLibrary(list);
+          host.guestStore.writeActiveId(activeId);
         } catch {}
         finishStartup();
         prefsLoadedRef.current = true;
@@ -2903,7 +2868,7 @@ export default function Editor({
     if (!isAuthed || !prefsLoadedRef.current) return;
     if (prefsSaveTimer.current) clearTimeout(prefsSaveTimer.current);
     prefsSaveTimer.current = setTimeout(() => {
-      savePreferences({
+      host.preferences.save({
         theme: isDark ? "dark" : "light",
         zoom: zoomPercent,
         margin: pageMarginCm,
@@ -2925,7 +2890,7 @@ export default function Editor({
       });
     }, 700);
   }, [
-    isAuthed, isDark, zoomPercent, pageMarginCm, pageOrientation, paperBgColor,
+    host, isAuthed, isDark, zoomPercent, pageMarginCm, pageOrientation, paperBgColor,
     spellLang, printHeaderFooter, pageNumbers, pageNumberFormat, spellcheckOn, showToolbar, showRuler, locale,
   ]);
 
