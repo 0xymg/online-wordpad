@@ -35,3 +35,9 @@ export {
   type Dictionary,
   type Locale,
 } from "../../../lib/i18n";
+
+// Providers the editor's Radix UI components read, from the same bundled copy. wordpad.info mounts them
+// in RootDocument (TooltipProvider delayDuration={400}) and SiteI18nProvider (Direction.Provider, the
+// language's dir); a host outside this repo must use these, since its own Radix is a different context.
+export { TooltipProvider } from "../../../components/ui/tooltip";
+export { Direction } from "radix-ui";
