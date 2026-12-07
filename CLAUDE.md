@@ -109,7 +109,7 @@ AI Search Visibility Checker already defined in skills.
 ```bash
 npm run dev    # Geliştirme sunucusu — http://localhost:3000
 npm run build  # Production build
-npm run lint   # ESLint
+npm run lint   # editor import boundary (scripts/editor-boundary.mjs), then ESLint
 ```
 
 ---

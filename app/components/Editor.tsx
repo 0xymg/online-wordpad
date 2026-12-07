@@ -99,7 +99,6 @@ import WelcomeScreen from "./WelcomeScreen";
 // Auth/profile dialogs are closed for the vast majority of a session — load
 // their chunks only when they are first opened.
 const AboutDialog = lazy(() => import("./AboutDialog"));
-const AuthModal = lazy(() => import("./AuthModal"));
 const HeaderFooterDialog = lazy(() => import("./HeaderFooterDialog"));
 const TabsDialog = lazy(() => import("./TabsDialog"));
 const TabRuler = lazy(() => import("./TabRuler"));
@@ -1107,12 +1106,10 @@ const DEFAULT_REF_CONTENT = `
 
 export default function Editor({
   host,
-  googleEnabled = false,
   initialHome = false,
 }: {
-  /** Backend, session and guest storage; must keep its identity across renders. */
+  /** Backend, session, guest storage and product dialogs; must keep its identity across renders. */
   host: EditorHost;
-  googleEnabled?: boolean;
   /** True when mounted on /welcome — the start screen opens with the page. */
   initialHome?: boolean;
 }) {
@@ -4243,7 +4240,7 @@ export default function Editor({
       {tablePropertiesOpen && viewRef.current && <Suspense fallback={null}><TablePropertiesDialog view={viewRef.current} onClose={closeTableProperties} /></Suspense>}
       {authOpen && (
         <Suspense fallback={null}>
-          <AuthModal open={authOpen} onClose={closeAuth} googleEnabled={googleEnabled} />
+          <host.ui.SignInDialog open={authOpen} onClose={closeAuth} />
         </Suspense>
       )}
       <WelcomeScreen
