@@ -9,7 +9,7 @@
 // The editor. `EditorShell` is the same component under the name a host may prefer.
 export { default as Editor, default as EditorShell } from "../../../app/components/Editor";
 
-// The seam to the product: storage, session, product UI and assets.
+// The seam to the product: storage, session, product UI, assets and embed mode.
 export type {
   EditorHost,
   EditorLocaleSource,
@@ -21,6 +21,8 @@ export type {
   EditorGuestLibrary,
   EditorUser,
   EditorSessionSnapshot,
+  EditorEmbed,
+  EditorTheme,
 } from "../../../app/components/editor-host";
 
 // The editor's language: the host provides an EditorI18n value through EditorI18nContext.

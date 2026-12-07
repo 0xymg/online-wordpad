@@ -1109,11 +1109,14 @@ const DEFAULT_REF_CONTENT = `
 export default function Editor({
   host,
   initialHome = false,
+  documentId,
 }: {
   /** Backend, session, guest storage and product dialogs; must keep its identity across renders. */
   host: EditorHost;
   /** True when mounted on /welcome — the start screen opens with the page. */
   initialHome?: boolean;
+  /** Embed mode only (`host.embed`): the one document this editor shows. The host remounts the editor (`key`) to switch. */
+  documentId?: string;
 }) {
   const t = useT();
   const { locale, setLocale } = useLocale();

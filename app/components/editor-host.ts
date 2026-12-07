@@ -48,6 +48,42 @@ export type EditorGuestLibrary = {
   stored: boolean;
 };
 
+/** The editor's colour scheme as an embedding host sets it. */
+export type EditorTheme = "light" | "dark";
+
+/**
+ * Embed mode: the editor shows one document inside another product's page. The host owns
+ * navigation, the theme, the language and the document list; the editor writes no URLs,
+ * no `.dark` class and no theme or locale preference, and leaves out its own start screen
+ * and product chrome. Everything here is optional to wordpad.info, which passes no `embed`.
+ */
+export interface EditorEmbed {
+  /** Home / back to the host's own document list (File → Home, the home button). */
+  onHome(): void;
+  /** The host owns the theme: the editor reads it and never writes the `.dark` class, `wordpad-theme`,
+   *  or a theme preference, and hides its own dark-mode toggles. Same identity for the editor's lifetime. */
+  theme: { subscribe(onChange: () => void): () => void; getSnapshot(): EditorTheme };
+  /** Window title for the open document; null/absent: the editor leaves document.title alone. */
+  title?: ((documentName: string) => string) | null;
+  /** Messages the editor would show in its own toaster. Absent: the editor's toaster is used. */
+  toast?(message: string, kind: "info" | "success" | "error"): void;
+  /** Turned-off features (default: everything on). */
+  features?: {
+    /** .docx/.html/.md/.txt import: menu items, Cmd/Ctrl+O, dropped/pasted files that open as documents. */
+    import?: boolean;
+    /** Download/export as .docx/.pdf/.md/.html/.txt. */
+    export?: boolean;
+    /** Version history UI (File → Version history). */
+    versionHistory?: boolean;
+    /** Templates / new-document-from-template entry points. */
+    templates?: boolean;
+    /** Google Fonts loading (lib/editor-fonts.ts). Off: no network request; families fall back by metrics. */
+    googleFonts?: boolean;
+    /** Emoji picker images from a CDN. Off: native emoji only, no network request. */
+    emojiImages?: boolean;
+  };
+}
+
 export type EditorUser = { id: string; name: string; email: string; emailVerified: boolean };
 
 /** Session state as the editor reads it; `user` is undefined when signed out. */
@@ -121,4 +157,10 @@ export interface EditorHost {
     /** URL of an embedded PDF font (e.g. "Carlito-Regular.ttf"); default `${location.origin}/pdf-fonts/${file}`. */
     pdfFontUrl(file: string): string;
   };
+  /**
+   * Embed mode (see EditorEmbed). With it, the editor opens the `documentId` it is given through
+   * `documents.bootstrap`/`fetchDocument` and saves through `documents.update`, whatever `session`
+   * says; without it, the editor behaves as on wordpad.info.
+   */
+  embed?: EditorEmbed;
 }
