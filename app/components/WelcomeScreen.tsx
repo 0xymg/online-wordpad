@@ -1,5 +1,6 @@
 "use client";
 
+import "./welcome.css";
 import AccountMenu from "./AccountMenu";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { FileText, Plus, UploadSimple, X, SignIn, LinkSimple, Trash, CircleNotch, CaretLeft, CaretRight, DownloadSimple, MagnifyingGlass } from "./icons";
@@ -84,7 +85,7 @@ function StripChevron({ side, show, onClick, label }: {
     </button>
   );
 }
-/** Keep in sync with the fade-out duration of .welcome-screen below. */
+/** Keep in sync with the fade-out duration of .welcome-screen-out (welcome.css). */
 const EXIT_MS = 220;
 
 function TemplateThumb({ html }: { html: string }) {

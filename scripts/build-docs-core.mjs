@@ -35,7 +35,8 @@ const rel = (f) => path.relative(root, f).split(path.sep).join("/")
 // React stays with the host (one React per page); everything else ships inside dist.
 const EXTERNAL = ["react", "react-dom", "react/jsx-runtime", "react/compiler-runtime", "react-dom/client"]
 // The editor's stylesheets in the order Next loads them: editor.css is the first import of Editor.tsx,
-// then its feature stylesheets in import order, then the image cropper's (lazy, LazyCropper.tsx).
+// then its feature stylesheets in import order, the start screen's (WelcomeScreen.tsx), then the image
+// cropper's (lazy, LazyCropper.tsx).
 const STYLESHEETS = [
   "app/components/editor.css",
   "lib/tab-layout.css",
@@ -43,6 +44,7 @@ const STYLESHEETS = [
   "app/components/notes.css",
   "app/components/section-markers.css",
   "app/components/text-box.css",
+  "app/components/welcome.css",
   "node_modules/react-advanced-cropper/dist/style.css",
 ]
 // Dictionaries that must stay behind import() (lib/i18n/index.ts).

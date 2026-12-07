@@ -34,7 +34,7 @@ byte-identical. The build fails when:
 | Path | Contents |
 | --- | --- |
 | `index.js`, `chunks/*.js` | ES modules, minified; the editor's `import()`s (dialogs, exporters, importers, cropper, emoji picker, the tr/zh/fr/ar dictionaries) stay separate chunks. Licence comments at the end of each file |
-| `docs-core.css` | The editor's stylesheets, in Next's order: `editor.css`, `tab-layout.css`, `references.css`, `notes.css`, `section-markers.css`, `text-box.css`, then the cropper's |
+| `docs-core.css` | The editor's stylesheets, in Next's order: `editor.css`, `tab-layout.css`, `references.css`, `notes.css`, `section-markers.css`, `text-box.css`, `welcome.css` (start screen), then the cropper's |
 | `fonts.css`, `fonts/*.woff2` | Carlito (Calibri metrics), `@font-face` taken from `app/globals.css` with relative URLs |
 | `fonts/pdf/` | The PDF exporter's search fonts and their licences, for `EditorHost.assets.pdfFontUrl` |
 | `catalogues/<locale>.json` | Each dictionary's string entries. The 24 function-valued entries (formatters such as `toast.downloaded`) are not data and are left out |
@@ -94,7 +94,6 @@ Listed for later steps. They are not fixed here.
 - Branding and site styles:
   - The EDTRDOCS lockup and "Log in" in the title bar, and `font-brand` (the Author font, not shipped).
   - `var(--font-geist-sans)` on ruler numbers.
-  - The welcome/auth rules (`welcome-screen-in/out`, `welcome-classic`), the radius reset,
-    `[data-slot]` popover backgrounds and `@layer base` cursors stay in wordpad.info's `globals.css`.
-    A host supplies its own.
+  - The radius reset, `[data-slot]` popover backgrounds and `@layer base` cursors stay in
+    wordpad.info's `globals.css`. A host supplies its own.
 - PDF snapshot iframe: `<base href="${location.origin}/">`.

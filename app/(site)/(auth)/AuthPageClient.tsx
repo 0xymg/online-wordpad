@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/components/welcome.css";
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
