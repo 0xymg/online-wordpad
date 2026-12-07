@@ -1,5 +1,6 @@
 // Embed mode in the harness: the BUILT library mounted the way another product mounts it, inside a
-// framed page (a 48 px top bar and a 240 px sidebar) with `host.embed`. The host keeps one document
+// framed page (a 48 px top bar and a 240 px sidebar, styled in embed.html with plain CSS so the
+// frame adds no utilities to wordpad.info's Tailwind build) with `host.embed`. The host keeps one document
 // in memory and owns the theme (the .dark class on <html>, toggled from its top bar), navigation and
 // messages. Every host call is logged on window.__embed for the probes.
 //
@@ -139,23 +140,23 @@ function Frame() {
   useEffect(() => { setMountedFromProbe = setMounted; mountedNow = mounted; }, [mounted]);
   const last = toasts.at(-1);
   return (
-    <div className="flex h-full flex-col bg-background text-foreground">
-      <header data-host-topbar className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4 text-sm">
+    <div className="host-app">
+      <header data-host-topbar className="host-topbar">
         <strong>Host app</strong>
-        <span data-host-toast className="min-w-0 flex-1 truncate text-muted-foreground">{last ? `${last.kind}: ${last.message}` : ""}</span>
-        <button type="button" data-host-mount className="rounded border border-border px-2 py-1" onClick={() => setMounted((m) => !m)}>
+        <span data-host-toast className="host-toast">{last ? `${last.kind}: ${last.message}` : ""}</span>
+        <button type="button" data-host-mount onClick={() => setMounted((m) => !m)}>
           {mounted ? "Unmount editor" : "Mount editor"}
         </button>
-        <button type="button" data-host-theme className="rounded border border-border px-2 py-1" onClick={() => setTheme(dark ? "light" : "dark")}>
+        <button type="button" data-host-theme onClick={() => setTheme(dark ? "light" : "dark")}>
           {dark ? "Light" : "Dark"}
         </button>
       </header>
-      <div className="flex min-h-0 flex-1">
-        <nav data-host-sidebar className="w-60 shrink-0 border-e border-border p-3 text-sm">
-          <div className="mb-2 font-medium">Documents</div>
-          <div className="rounded bg-accent px-2 py-1">{doc.name}</div>
+      <div className="host-body">
+        <nav data-host-sidebar className="host-sidebar">
+          <div className="host-heading">Documents</div>
+          <div className="host-item">{doc.name}</div>
         </nav>
-        <main data-host-content className="min-w-0 flex-1">
+        <main data-host-content className="host-content">
           {mounted && <EditorShell key={DOC_ID} host={host} documentId={DOC_ID} />}
         </main>
       </div>
