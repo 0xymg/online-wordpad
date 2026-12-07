@@ -121,14 +121,29 @@ function browserVersion() {
   return (r.stdout || "").trim() || "unknown"
 }
 
+// --serve: the server's output goes to a log in the system temp directory; if the server stops
+// during the run it is started again before the next check, and the restart is recorded.
 let server
-if (flag("serve")) {
+const serverLog = path.join(os.tmpdir(), `run-checks-server-${process.pid}.log`)
+const serverRestarts = []
+async function startServer() {
   const port = new URL(base).port || "80"
-  if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) throw new Error("no production build: run `npm run build` first")
+  const log = fs.openSync(serverLog, "a")
   server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", port], {
-    cwd: root, env: childEnv, stdio: "ignore", detached: true,
+    cwd: root, env: childEnv, stdio: ["ignore", log, log], detached: true,
   })
   await waitFor(`${base}/pad`, 60_000)
+}
+if (flag("serve")) {
+  if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) throw new Error("no production build: run `npm run build` first")
+  await startServer()
+  process.stderr.write(`server log: ${serverLog}\n`)
+}
+async function ensureServer(before) {
+  if (!server || server.exitCode === null && server.signalCode === null) return
+  serverRestarts.push({ before, exitCode: server.exitCode, signal: server.signalCode })
+  process.stderr.write(`server stopped (${server.exitCode ?? server.signalCode}) before ${before}; restarting\n`)
+  await startServer()
 }
 
 const results = {}
@@ -140,6 +155,7 @@ try {
         results[file].runs.push({ status: "not-run", reason: HELPERS[file] })
         continue
       }
+      await ensureServer(file)
       const res = await run(file)
       results[file].runs.push(res)
       process.stderr.write(`[run ${r + 1}/${repeat}] ${String(i + 1).padStart(3)}/${scripts.length} ${res.status.padEnd(11)} ${(res.durationMs / 1000).toFixed(1).padStart(6)}s ${file}\n`)
@@ -174,6 +190,7 @@ const summary = {
   timeoutSeconds: timeoutMs / 1000,
   rule: "Compare only against a summary made with the same browser build; otherwise re-run the baseline at its commit with the current browser first. A check that passed in every baseline run and fails now is run twice more; it counts as a regression only if it fails both times (otherwise it is reported as flaky).",
   counts,
+  serverRestarts,
   modifiedTrackedFiles,
   results,
 }
@@ -189,7 +206,10 @@ if (compare) {
     .map(([f]) => f)
   const regressions = [], flaky = []
   for (const f of candidates) {
-    const again = [await run(f), await run(f)]
+    await ensureServer(f)
+    const first = await run(f)
+    await ensureServer(f)
+    const again = [first, await run(f)]
     if (again.every((x) => x.status !== "pass")) regressions.push(`${f}: pass → ${results[f].status}`)
     else flaky.push(f)
   }
