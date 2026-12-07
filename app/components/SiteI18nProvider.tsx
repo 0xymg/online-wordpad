@@ -7,8 +7,20 @@ import { useRouter } from "next/navigation";
 import { Direction } from "radix-ui";
 import { useContext, useEffect, useMemo } from "react";
 import { DEFAULT_LOCALE, LOCALE_TAGS, loadDictionary, type Dictionary, type Locale } from "@/lib/i18n";
-import { setStoredLocale } from "@/lib/i18n/store";
+import {
+  getLocaleSnapshot, getServerLocaleSnapshot, setStoredLocale, subscribeLocale,
+} from "@/lib/i18n/store";
+import type { EditorLocaleSource } from "./editor-host";
 import { EditorI18nContext, useLocale, type EditorI18n } from "./I18nProvider";
+
+// The cookie-backed locale store (lib/i18n/store.ts): browser detection and the
+// shared language preference.
+const storedLocale: EditorLocaleSource = {
+  subscribe: subscribeLocale,
+  getSnapshot: getLocaleSnapshot,
+  getServerSnapshot: getServerLocaleSnapshot,
+  setLocale: setStoredLocale,
+};
 
 /** URL-specific pages use the same dictionary on the server and client.
  * Other pages retain browser detection and the shared language preference. */
@@ -20,13 +32,17 @@ export function I18nProvider({ children, fixedLocale, dictionary }: {
   const router = useRouter();
   const value = useMemo<EditorI18n>(() => {
     const fixed = fixedLocale && dictionary ? { locale: fixedLocale, dictionary } : null;
+    if (!fixed) return { fixed, source: storedLocale };
     return {
       fixed,
-      setLocale: (next: Locale) => {
-        setStoredLocale(next);
-        // A localized URL must keep its advertised language. Switching languages
-        // explicitly leaves that URL instead of swapping its indexable content.
-        if (fixed && next !== fixed.locale) router.push("/");
+      source: {
+        ...storedLocale,
+        setLocale: (next: Locale) => {
+          setStoredLocale(next);
+          // A localized URL must keep its advertised language. Switching languages
+          // explicitly leaves that URL instead of swapping its indexable content.
+          if (next !== fixed.locale) router.push("/");
+        },
       },
     };
   }, [fixedLocale, dictionary, router]);

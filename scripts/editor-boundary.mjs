@@ -27,6 +27,7 @@ const FORBIDDEN_FILES = [
   /^lib\/auth(-client|-flags)?$/,
   /^lib\/db$/,
   /^lib\/versions$/,
+  /^lib\/i18n\/store$/,
   /^app\/components\/wordpad-host$/,
   /^proxy$/,
 ]

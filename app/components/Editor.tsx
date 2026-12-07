@@ -116,7 +116,7 @@ const TablePropertiesDialog = lazy(() => import("./TablePropertiesDialog"));
 import { toast, Toaster } from "./toast";
 import { useAskDialogs } from "./AskDialogs";
 import { uiText } from "@/lib/i18n/ui";
-import { useT, useLocale } from "./I18nProvider";
+import { useT, useLocale, useLocaleSource } from "./I18nProvider";
 import { isLocale, LOCALE_TAGS, type Dictionary } from "@/lib/i18n";
 import { VARIABLE_INPUT_RULE, resolveVariable, type VariableContext } from "@/lib/doc-variables";
 import type { EditorDocumentItem, EditorGuestLibrary, EditorHost } from "./editor-host";
@@ -1115,6 +1115,9 @@ export default function Editor({
 }) {
   const t = useT();
   const { locale, setLocale } = useLocale();
+  // Text boxes are ProseMirror node views, created outside React: they follow
+  // the language through the source itself.
+  const localeSource = useLocaleSource();
   // Read inside ProseMirror callbacks, which are created once and would
   // otherwise close over the dictionary from the first render.
   const tRef = useRef(t);
@@ -2462,7 +2465,7 @@ export default function Editor({
         tab: createTabNodeView,
         table: (node, v, getPos) => new TableNodeView(node, v, getPos as () => number | undefined, uiText(tRef.current, "Drag to move table")),
         image: (node, v, getPos) => new ImageNodeView(node, v, getPos as () => number | undefined),
-        text_box: (node, v, getPos) => createTextBoxNodeView(node, v, getPos, { onEdit: () => setTextBoxDialogOpen(true) }),
+        text_box: (node, v, getPos) => createTextBoxNodeView(node, v, getPos, { onEdit: () => setTextBoxDialogOpen(true), locale: localeSource }),
       },
       handleDOMEvents: {
         keydown(_view, event) {
