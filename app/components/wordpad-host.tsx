@@ -1,7 +1,7 @@
 "use client";
 // wordpad.info's EditorHost: server actions and the /api/editor/documents read
 // endpoint for members, better-auth for the session, localStorage for guests.
-import type { ComponentProps } from "react";
+import { createContext, lazy, useContext, type ComponentProps } from "react";
 import Editor from "./Editor";
 import type { EditorDocumentBootstrap, EditorHost, EditorSessionSnapshot } from "./editor-host";
 import {
@@ -12,6 +12,18 @@ import {
 import { authClient, type useSession } from "@/lib/auth-client";
 import { saveGuestVersion, listGuestVersions, removeGuestVersions } from "@/lib/versions";
 import { readLocalDocumentIndex, type LocalEditorDocument } from "@/lib/local-editor-documents";
+
+// Closed for the vast majority of a session — its chunk (and better-auth's
+// client) loads only when it is first opened.
+const AuthModal = lazy(() => import("./AuthModal"));
+// Whether the server has Google OAuth credentials: a page prop, so it reaches
+// the dialog through context and the host itself stays a module constant.
+const GoogleEnabledContext = createContext(false);
+
+function WordpadSignInDialog(props: { open: boolean; onClose: () => void }) {
+  const googleEnabled = useContext(GoogleEnabledContext);
+  return <AuthModal {...props} googleEnabled={googleEnabled} />;
+}
 
 const FILES_KEY = "wordpad-files";
 const ACTIVE_KEY = "wordpad-active";
@@ -101,9 +113,19 @@ export const wordpadHost: EditorHost = {
     listVersions: listGuestVersions,
     removeVersions: removeGuestVersions,
   },
+  ui: {
+    SignInDialog: WordpadSignInDialog,
+  },
 };
 
 /** The editor wired to wordpad.info's backend — the server-rendered pages mount this. */
-export default function WordpadEditor(props: Omit<ComponentProps<typeof Editor>, "host">) {
-  return <Editor {...props} host={wordpadHost} />;
+export default function WordpadEditor({
+  googleEnabled = false,
+  ...props
+}: Omit<ComponentProps<typeof Editor>, "host"> & { googleEnabled?: boolean }) {
+  return (
+    <GoogleEnabledContext.Provider value={googleEnabled}>
+      <Editor {...props} host={wordpadHost} />
+    </GoogleEnabledContext.Provider>
+  );
 }

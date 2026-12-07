@@ -4,6 +4,7 @@
 // knowledge of server actions, auth or storage keys.
 //
 // Types only: no Next, server-action, auth or database imports belong here.
+import type { ComponentType } from "react";
 // A host must be referentially stable for the editor's lifetime (a module
 // constant or a memoised object) — the editor keeps it in effects and callbacks.
 
@@ -84,5 +85,14 @@ export interface EditorHost {
     saveVersion(documentId: string, html: string): void;
     listVersions(documentId: string): EditorGuestVersion[];
     removeVersions(documentId: string): void;
+  };
+  /** Product UI the editor opens but does not own. */
+  ui: {
+    /**
+     * The sign-in / sign-up dialog. Mounted only while open, inside a Suspense
+     * boundary, so it may be `React.lazy`. Must be a module-level component:
+     * a new identity would remount it.
+     */
+    SignInDialog: ComponentType<{ open: boolean; onClose: () => void }>;
   };
 }
