@@ -1130,6 +1130,7 @@ export default function Editor({
   const embed = host.embed;
   const canImport = embed?.features?.import !== false;
   const canExport = embed?.features?.export !== false;
+  const canExportPdf = embed?.features?.exportPdf !== false;
   const keepRemoteImages = embed?.features?.remoteImages !== false;
   const hostVersions = embed?.versions;
   const canVersions = !!hostVersions || embed?.features?.versionHistory !== false;
@@ -3625,7 +3626,7 @@ export default function Editor({
         onPageBreakAdd={handleInsertPageBreak}
         onLinkAdd={handleLinkAdd}
         onImageAdd={handleImageAdd}
-        onImageUrlAdd={handleImageUrlAdd}
+        onImageUrlAdd={keepRemoteImages ? handleImageUrlAdd : undefined}
         onInsertTextBox={handleInsertTextBox}
         onInsertDivider={handleInsertDivider}
         onInsertSymbol={handleInsertText}
@@ -3674,6 +3675,7 @@ export default function Editor({
         hostMenu={embed?.menu}
         canImport={canImport}
         canExport={canExport}
+        canExportPdf={canExportPdf}
         canVersions={canVersions}
         canTemplates={canTemplates}
       />

@@ -1,7 +1,8 @@
 /**
  * The base name of a downloaded file (export, the .docx zip entries), from a document's name.
  * Letters, digits and marks of every script stay (NFC, so "Çalışma planı" stays itself);
- * control and invisible format characters (bidi overrides, zero-width) go; characters a file
+ * control characters, bidi controls, zero-width space, word joiner, BOM and soft hyphen go
+ * (ZWNJ and ZWJ stay: Persian and Indic names need them); characters a file
  * system reserves (\ / : * ? " < > |) and line breaks become spaces; spaces collapse; no leading dot, no
  * trailing dot or space; at most 120 characters. Nothing left: the fallback.
  */
@@ -9,7 +10,7 @@ export function exportBaseName(name: string | null | undefined, fallback = "docu
   const s = (name ?? "")
     .normalize("NFC")
     .replace(/[\\/:*?"<>|\s]+/g, " ")
-    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .replace(/[\p{Cc}\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/gu, "")
     .replace(/ {2,}/g, " ")
     .replace(/^[.\s]+/, "");
   const cut = Array.from(s).slice(0, 120).join("").replace(/[.\s]+$/, "");

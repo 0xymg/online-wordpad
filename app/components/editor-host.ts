@@ -94,6 +94,9 @@ export interface EditorEmbed {
     import?: boolean;
     /** Download/export as .docx/.pdf/.md/.html/.txt. */
     export?: boolean;
+    /** PDF among the export formats (it renders every page to an image on the main thread).
+     *  Off: Export offers the others; Print (Save as PDF in the browser's dialog) stays. */
+    exportPdf?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */
@@ -102,8 +105,9 @@ export interface EditorEmbed {
     googleFonts?: boolean;
     /** Emoji picker images from a CDN. Off: native emoji only, no network request. */
     emojiImages?: boolean;
-    /** Images that load from another site in pasted or dropped content. Off: they are left out
-     *  of the paste (text and the document's own images stay), so nothing fetches them. */
+    /** Images that load from another site: in pasted or dropped content, and Insert → Picture
+     *  from URL. Off: they are left out of the paste (text and the document's own images stay)
+     *  and the menu item is not offered, so nothing fetches them. */
     remoteImages?: boolean;
     /** The title bar (the document name field above the menus). Off: the host shows the name
      *  (see `name`); File → Rename asks for the new name in a dialog. */
