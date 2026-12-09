@@ -136,6 +136,8 @@ interface MenuBarProps {
   /** Embed mode: no product chrome (lockup, language, account, dark mode, About, copy link, New);
    *  Home always calls onShowHome. */
   embedded?: boolean;
+  /** Embed mode: the host shows the document name itself; no title bar is rendered. */
+  titleBar?: boolean;
   /** Feature switches of an embedding host (default on). */
   canImport?: boolean;
   canExport?: boolean;
@@ -214,7 +216,7 @@ function MenuBar({
   pageNumbers, onPageNumbersChange, pageNumberFormat, onPageNumberFormatChange,
   isDark, onToggleDark,
   user, onLogin, onLogout, onOpenProfile,
-  embedded = false, canImport = true, canExport = true, canVersions = true, canTemplates = true,
+  embedded = false, titleBar = true, canImport = true, canExport = true, canVersions = true, canTemplates = true,
 }: MenuBarProps) {
   const t = useT();
   const isMac = useSyncExternalStore(subscribePlatform, macPlatform, serverPlatform);
@@ -308,7 +310,7 @@ function MenuBar({
   return (
     <div className="border-b border-border bg-card">
       {/* Top bar: brand on the left, document title centered, account on the right */}
-      <div className="editor-title-bar" data-collapsed={headerCollapsed} aria-hidden={headerCollapsed} inert={headerCollapsed}>
+      {titleBar && <div className="editor-title-bar" data-collapsed={headerCollapsed} aria-hidden={headerCollapsed} inert={headerCollapsed}>
       <div className="min-h-0 overflow-hidden">
       <div className="relative flex min-h-9 flex-wrap items-center border-b border-border/60 px-3 sm:h-9 sm:flex-nowrap">
         {!embedded && <div className="flex min-w-0 items-center gap-1.5">
@@ -372,7 +374,7 @@ function MenuBar({
         </div>}
       </div>
       </div>
-      </div>
+      </div>}
       {/* Menu row stays available while the title bar is collapsed. */}
       <Menubar className="h-8 rounded-none border-0 bg-transparent px-0">
       <div className="max-w-[800px] w-full mx-auto flex items-center gap-[15px]">

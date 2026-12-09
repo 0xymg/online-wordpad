@@ -67,6 +67,12 @@ export interface EditorEmbed {
   title?: ((documentName: string) => string) | null;
   /** Messages the editor would show in its own toaster. Absent: the editor's toaster is used. */
   toast?(message: string, kind: "info" | "success" | "error"): void;
+  /** The open document's name as the host knows it (a rename made in the host's own title field):
+   *  the editor adopts every change (window title, export name; auto-titling stops unless it is still
+   *  an "Untitled" name) and does not call `documents.rename` back for it. Renames made in the editor
+   *  still go to `documents.rename`. Absent: the editor's title is its own. Same identity for the
+   *  editor's lifetime. */
+  name?: { subscribe(onChange: () => void): () => void; getSnapshot(): string };
   /** Turned-off features (default: everything on). */
   features?: {
     /** .docx/.html/.md/.txt import: menu items, Cmd/Ctrl+O, dropped/pasted files that open as documents. */
@@ -81,6 +87,9 @@ export interface EditorEmbed {
     googleFonts?: boolean;
     /** Emoji picker images from a CDN. Off: native emoji only, no network request. */
     emojiImages?: boolean;
+    /** The title bar (the document name field above the menus). Off: the host shows the name
+     *  (see `name`); File → Rename asks for the new name in a dialog. */
+    titleBar?: boolean;
   };
 }
 
