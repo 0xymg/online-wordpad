@@ -260,6 +260,13 @@
   isolation: isolate;
   /* Containing block for the first/last page numbers. */
   position: relative;
+  /* The page's text must not inherit the host page's body text (an embedding product may set
+     another weight or tracking), or lines would wrap and paginate differently. These are the
+     values wordpad.info's pages inherit anyway. */
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  line-height: 1.5;
 }
 .edtr-editor-loading {
   position: absolute;

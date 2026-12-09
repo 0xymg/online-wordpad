@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Host app</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/out/harness.css">
+  <link rel="stylesheet" href="/docs-core/docs-core.css">
+  <link rel="stylesheet" href="/docs-core/docs-theme.css">
+  <link rel="stylesheet" href="/docs-core/fonts.css">
+  <style>
+    html, body, #root { height: 100%; margin: 0; }
+    /* A host whose body text differs from wordpad.info's: the page must not inherit it. */
+    body { font-weight: 450; letter-spacing: 0.01em; line-height: 1.25; }
+    .host-app { display: flex; flex-direction: column; height: 100%; background: var(--background); color: var(--foreground); }
+    .host-topbar { display: flex; align-items: center; gap: 12px; height: 48px; flex-shrink: 0; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .host-topbar button { padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: inherit; font: inherit; }
+    .host-toast { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted-foreground); }
+    .host-body { display: flex; flex: 1; min-height: 0; }
+    .host-sidebar { width: 240px; flex-shrink: 0; box-sizing: border-box; padding: 12px; border-inline-end: 1px solid var(--border); font-size: 14px; }
+    .host-heading { margin-bottom: 8px; font-weight: 500; }
+    .host-item { padding: 4px 8px; border-radius: 4px; background: var(--accent); }
+    .host-content { flex: 1; min-width: 0; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/out/embed.js"></script>
+</body>
+</html>

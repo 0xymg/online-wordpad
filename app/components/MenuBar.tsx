@@ -133,6 +133,14 @@ interface MenuBarProps {
   onLogin: () => void;
   onLogout: () => Promise<void>;
   onOpenProfile: () => Promise<void>;
+  /** Embed mode: no product chrome (lockup, language, account, dark mode, About, copy link, New);
+   *  Home always calls onShowHome. */
+  embedded?: boolean;
+  /** Feature switches of an embedding host (default on). */
+  canImport?: boolean;
+  canExport?: boolean;
+  canVersions?: boolean;
+  canTemplates?: boolean;
 }
 
 const TEXT_COLORS = ["#000000", "#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#2563eb", "#7c3aed", "#6b7280"];
@@ -206,6 +214,7 @@ function MenuBar({
   pageNumbers, onPageNumbersChange, pageNumberFormat, onPageNumberFormatChange,
   isDark, onToggleDark,
   user, onLogin, onLogout, onOpenProfile,
+  embedded = false, canImport = true, canExport = true, canVersions = true, canTemplates = true,
 }: MenuBarProps) {
   const t = useT();
   const isMac = useSyncExternalStore(subscribePlatform, macPlatform, serverPlatform);
@@ -292,7 +301,7 @@ function MenuBar({
   const insertTriggerRef = useRef<HTMLButtonElement>(null);
 
   const goHome = () => {
-    if (user) onShowHome();
+    if (user || embedded) onShowHome();
     else window.location.href = "/";
   };
 
@@ -302,12 +311,12 @@ function MenuBar({
       <div className="editor-title-bar" data-collapsed={headerCollapsed} aria-hidden={headerCollapsed} inert={headerCollapsed}>
       <div className="min-h-0 overflow-hidden">
       <div className="relative flex min-h-9 flex-wrap items-center border-b border-border/60 px-3 sm:h-9 sm:flex-nowrap">
-        <div className="flex min-w-0 items-center gap-1.5">
+        {!embedded && <div className="flex min-w-0 items-center gap-1.5">
           <span className="font-brand shrink-0 select-none leading-none">
             <span className="text-lg font-bold tracking-tight text-foreground dark:text-[#FFFFE3]">EDTR</span>
             <span className="text-sm font-semibold tracking-wider text-muted-foreground dark:text-[#FFFFE3]/70">DOCS</span>
           </span>
-        </div>
+        </div>}
         <div className="pointer-events-none order-last flex w-full items-center justify-center border-t border-border/60 py-1 sm:absolute sm:inset-x-0 sm:order-none sm:w-auto sm:border-0 sm:py-0">
           <div className="group pointer-events-auto flex items-center">
             <input
@@ -331,7 +340,7 @@ function MenuBar({
             </button>
           </div>
         </div>
-        <div className="ms-auto flex items-center gap-1.5">
+        {!embedded && <div className="ms-auto flex items-center gap-1.5">
           <Select value={locale} onValueChange={(v) => setLocale(v as typeof locale)}>
             <SelectTrigger
               size="sm"
@@ -360,7 +369,7 @@ function MenuBar({
               <SignIn size={13} /> {t.header.logIn}
             </button>
           )}
-        </div>
+        </div>}
       </div>
       </div>
       </div>
@@ -373,9 +382,9 @@ function MenuBar({
         <MenubarTrigger className={TRIGGER}>{t.menu.file}</MenubarTrigger>
         <MenubarContent>
           <MenubarItem onClick={goHome}>{t.file.home}</MenubarItem>
-          <MenubarSeparator />
-          <MenubarItem onClick={onNewDoc}>{t.file.new}</MenubarItem>
-          <MenubarSub>
+          {(!embedded || canTemplates || canImport) && <MenubarSeparator />}
+          {!embedded && <MenubarItem onClick={onNewDoc}>{t.file.new}</MenubarItem>}
+          {canTemplates && <MenubarSub>
             <MenubarSubTrigger>{t.file.newFromTemplate}</MenubarSubTrigger>
             <MenubarSubContent className="max-h-[70dvh] overflow-y-auto">
               {getTemplates(locale).map((t) => (
@@ -387,20 +396,20 @@ function MenuBar({
                 </MenubarItem>
               ))}
             </MenubarSubContent>
-          </MenubarSub>
-          <MenubarItem onClick={onOpenFile}>
+          </MenubarSub>}
+          {canImport && <MenubarItem onClick={onOpenFile}>
             {t.file.open} <MenubarShortcut>Ctrl+O</MenubarShortcut>
-          </MenubarItem>
+          </MenubarItem>}
           <MenubarSeparator />
           <MenubarItem onClick={onSave}>
             {t.file.saveNow} <MenubarShortcut>Ctrl+S</MenubarShortcut>
           </MenubarItem>
-          <MenubarItem onClick={onShowVersions}>{t.file.versionHistory}</MenubarItem>
+          {canVersions && <MenubarItem onClick={onShowVersions}>{t.file.versionHistory}</MenubarItem>}
           <MenubarSeparator />
           <MenubarItem onClick={onRenameDoc}>{t.file.rename}</MenubarItem>
-          <MenubarItem onClick={onCopyLink}>{t.file.copyLink}</MenubarItem>
+          {!embedded && <MenubarItem onClick={onCopyLink}>{t.file.copyLink}</MenubarItem>}
           <MenubarSeparator />
-          <MenubarSub>
+          {canExport && <MenubarSub>
             <MenubarSubTrigger>{t.file.export}</MenubarSubTrigger>
             <MenubarSubContent>
               <MenubarItem onClick={() => onExport("docx")}>{t.file.exportDocx}</MenubarItem>
@@ -410,8 +419,8 @@ function MenuBar({
               <MenubarItem onClick={() => onExport("md")}>{t.file.exportMd}</MenubarItem>
               <MenubarItem onClick={() => onExport("txt")}>{t.file.exportTxt}</MenubarItem>
             </MenubarSubContent>
-          </MenubarSub>
-          <MenubarSeparator />
+          </MenubarSub>}
+          {canExport && <MenubarSeparator />}
           {/* Everything about the paper itself lives in one place. */}
           <MenubarSub>
             <MenubarSubTrigger>{t.file.pageSetup}</MenubarSubTrigger>
@@ -562,8 +571,8 @@ function MenuBar({
               ))}
             </MenubarSubContent>
           </MenubarSub>
-          <MenubarSeparator />
-          <MenubarSub>
+          {!embedded && <MenubarSeparator />}
+          {!embedded && <MenubarSub>
             <MenubarSubTrigger>{t.locale.label}</MenubarSubTrigger>
             <MenubarSubContent>
               {LOCALES.map((code) => (
@@ -576,12 +585,12 @@ function MenuBar({
                 </MenubarCheckboxItem>
               ))}
             </MenubarSubContent>
-          </MenubarSub>
+          </MenubarSub>}
           <MenubarSeparator />
           {/* Reading / writing modes */}
-          <MenubarCheckboxItem checked={isDark} onClick={onToggleDark}>
+          {!embedded && <MenubarCheckboxItem checked={isDark} onClick={onToggleDark}>
             {t.view.darkMode}
-          </MenubarCheckboxItem>
+          </MenubarCheckboxItem>}
           <MenubarCheckboxItem checked={focusMode} onClick={onToggleFocusMode}>
             {t.view.focusMode}
           </MenubarCheckboxItem>
@@ -836,8 +845,8 @@ function MenuBar({
         <MenubarTrigger className={TRIGGER}>{t.menu.help}</MenubarTrigger>
         <MenubarContent>
           <MenubarItem onClick={onShowShortcuts}>{t.help.shortcuts}</MenubarItem>
-          <MenubarSeparator />
-          <MenubarItem onClick={onShowAbout}>{t.help.about}</MenubarItem>
+          {!embedded && <MenubarSeparator />}
+          {!embedded && <MenubarItem onClick={onShowAbout}>{t.help.about}</MenubarItem>}
         </MenubarContent>
       </MenubarMenu>
       </div>

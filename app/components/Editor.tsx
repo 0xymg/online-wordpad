@@ -115,14 +115,14 @@ const TextBoxDialog = lazy(() => import("./TextBoxDialog"));
 const ParagraphDialog = lazy(() => import("./ParagraphDialog"));
 const StylesDialog = lazy(() => import("./StylesDialog"));
 const TablePropertiesDialog = lazy(() => import("./TablePropertiesDialog"));
-import { toast, Toaster } from "./toast";
+import { toast, Toaster, setToastSink } from "./toast";
 import { useAskDialogs } from "./AskDialogs";
 import { uiText } from "@/lib/i18n/ui";
 import { useT, useLocale, useLocaleSource } from "./I18nProvider";
 import { isLocale, LOCALE_TAGS, type Dictionary } from "@/lib/i18n";
 import { VARIABLE_INPUT_RULE, resolveVariable, type VariableContext } from "@/lib/doc-variables";
-import type { EditorDocumentItem, EditorGuestLibrary, EditorHost } from "./editor-host";
-import { ensureFontsInHtml } from "@/lib/editor-fonts";
+import type { EditorDocumentItem, EditorGuestLibrary, EditorHost, EditorTheme } from "./editor-host";
+import { ensureFontsInHtml, setGoogleFontsEnabled } from "@/lib/editor-fonts";
 
 
 export function insertTable(rows: number, cols: number) {
@@ -195,6 +195,9 @@ const CM_TO_PX = 96 / 2.54;
 const pageLayoutConfig: PageLayoutConfig = {
   pageHeightPx: 1123, marginPx: CM_TO_PX * 2.54, pageNumbers: "off", pageNumberFormat: "plain",
 };
+
+/** wordpad.info's stand-in for an embedding host's theme store (never read there). */
+const NO_HOST_THEME = { subscribe: () => () => {}, getSnapshot: (): EditorTheme => "light" };
 
 /** Filename for the bulk "download selected" archive. */
 const ZIP_NAME = "edtrdocs-documents.zip";
@@ -1109,14 +1112,33 @@ const DEFAULT_REF_CONTENT = `
 export default function Editor({
   host,
   initialHome = false,
+  documentId,
 }: {
   /** Backend, session, guest storage and product dialogs; must keep its identity across renders. */
   host: EditorHost;
   /** True when mounted on /welcome — the start screen opens with the page. */
   initialHome?: boolean;
+  /** Embed mode only (`host.embed`): the one document this editor shows. The host remounts the editor (`key`) to switch. */
+  documentId?: string;
 }) {
   const t = useT();
   const { locale, setLocale } = useLocale();
+  // Embed mode (host.embed): one document inside another product's page. The host owns
+  // navigation, theme, language and the document list. Fixed for the editor's lifetime.
+  const embed = host.embed;
+  const canImport = embed?.features?.import !== false;
+  const canExport = embed?.features?.export !== false;
+  const canVersions = embed?.features?.versionHistory !== false;
+  const canTemplates = embed?.features?.templates !== false;
+  const hostThemeStore = embed?.theme ?? NO_HOST_THEME;
+  const hostTheme = useSyncExternalStore(hostThemeStore.subscribe, hostThemeStore.getSnapshot, hostThemeStore.getSnapshot);
+  // Module-level switches, set while this editor is mounted (one editor per page, as editorHandlers).
+  useEffect(() => {
+    if (!embed) return;
+    setGoogleFontsEnabled(embed.features?.googleFonts !== false);
+    if (embed.toast) setToastSink((message, kind) => embed.toast?.(message, kind));
+    return () => { setGoogleFontsEnabled(true); setToastSink(null); };
+  }, [embed]);
   // Text boxes are ProseMirror node views, created outside React: they follow
   // the language through the source itself.
   const localeSource = useLocaleSource();
@@ -1145,7 +1167,8 @@ export default function Editor({
   const [showToolbar, setShowToolbar] = useState(true);
   const [showRuler, setShowRuler] = useState(true);
   const [showSectionMarkers, setShowSectionMarkers] = useState(true);
-  const [isDark, setIsDark] = useState(false);
+  const [ownDark, setIsDark] = useState(false);
+  const isDark = embed ? hostTheme === "dark" : ownDark;
   const [files, setFiles] = useState<FileItem[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const filesRef = useRef<FileItem[]>([]);
@@ -1170,11 +1193,15 @@ export default function Editor({
   const [startupAttempt, setStartupAttempt] = useState(0);
   const { confirm: confirmDialog, prompt: promptDialog, dialogs: askDialogs } = useAskDialogs();
   const [verifyDismissed, setVerifyDismissed] = useState(false);
-  const { user: authUser, pending: sessionPending } = useSyncExternalStore(
+  const session = useSyncExternalStore(
     host.session.subscribe, host.session.getSnapshot, host.session.getSnapshot,
   );
-  const isAuthed = !!authUser;
-  const isAuthedRef = useRef(false);
+  // Embed mode ignores the session: documents always go through host.documents, and there is
+  // no account UI.
+  const authUser = embed ? undefined : session.user;
+  const sessionPending = embed ? false : session.pending;
+  const isAuthed = !!embed || !!authUser;
+  const isAuthedRef = useRef(!!embed);
   const prefsLoadedRef = useRef(false);
   const prefsErrorShownRef = useRef(false);
   // Keep the account prop stable while editing.
@@ -1212,8 +1239,10 @@ export default function Editor({
   const [linkCard, setLinkCard] = useState<{ href: string; from: number; to: number; left: number; top: number } | null>(null);
   // Document id requested via ?doc=… when this page was opened (deep link).
   // Captured once at first render, before any effect can rewrite the URL.
+  // Embed mode: the document the host passed, never the host page's URL.
   const [initialDeepLinkId] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("doc")
+    embed ? documentId ?? null
+      : typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("doc")
   );
   // The id is applied only once, so reloading the list (e.g. after signing in)
   // doesn't re-apply an id that belonged to the previous storage.
@@ -1561,38 +1590,40 @@ export default function Editor({
   // Reflect the open document in the address bar so it can be bookmarked and shared.
   // `push` adds a history entry (user navigation); otherwise the current one is replaced.
   const syncUrlToDoc = useCallback((id: string, push = false) => {
-    if (!id) return;
+    if (!id || embed) return;
     const url = docUrl(id);
     if (window.location.pathname + window.location.search === url) return;
     if (push) window.history.pushState({ docId: id }, "", url);
     else window.history.replaceState({ docId: id }, "", url);
-  }, [docUrl]);
+  }, [docUrl, embed]);
 
   // Drop ?doc=… — used when no document is open (e.g. the last one was deleted).
   const clearDocUrl = useCallback(() => {
-    if (!window.location.search) return;
+    if (embed || !window.location.search) return;
     window.history.replaceState({}, "", window.location.pathname);
-  }, []);
+  }, [embed]);
 
   // ── Start screen ↔ URL sync: the welcome screen lives at /welcome ────────
   // `push` = user navigation (Home button → back returns to the editor);
   // auto-opens (sign-in, empty library) replace instead, adding no entry.
   const openHome = useCallback((push = true) => {
+    // Embed mode: the host's own document list is home.
+    if (embed) { embed.onHome(); return; }
     setWelcomeOpen(true);
     if (window.location.pathname !== "/welcome") {
       if (push) window.history.pushState({ home: true }, "", "/welcome");
       else window.history.replaceState({ home: true }, "", "/welcome");
     }
-  }, []);
+  }, [embed]);
 
   const closeHome = useCallback(() => {
     setWelcomeOpen(false);
     // Leaving /welcome lands on the active document's canonical URL.
-    if (window.location.pathname === "/welcome") {
+    if (!embed && window.location.pathname === "/welcome") {
       const id = activeIdRef.current;
       window.history.replaceState({}, "", id ? docUrl(id) : "/pad");
     }
-  }, [docUrl]);
+  }, [docUrl, embed]);
 
   const copyDocLink = useCallback(async (id: string) => {
     const url = `${window.location.origin}${docUrl(id)}`;
@@ -1665,6 +1696,16 @@ export default function Editor({
     if (!pending) return;
     pendingSaveRef.current = null;
     persistDoc(pending.id, pending.state);
+  }, [persistDoc]);
+
+  // Embed mode's Save (Cmd/Ctrl+S, File → Save now): an immediate documents.update of what
+  // the editor holds, pending or not.
+  const persistNow = useCallback(() => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    pendingSaveRef.current = null;
+    const v = viewRef.current;
+    const id = loadedIdRef.current;
+    if (v && !v.isDestroyed && id) persistDoc(id, v.state);
   }, [persistDoc]);
 
   const save = useCallback((state: EditorState) => {
@@ -1784,9 +1825,10 @@ export default function Editor({
   }, []);
 
   useEffect(() => {
-    editorHandlers.flushSave = flushSave;
+    // Mod-s in the document. Embed mode: an immediate save, as the window's Cmd/Ctrl+S.
+    editorHandlers.flushSave = embed ? persistNow : flushSave;
     return () => { editorHandlers.flushSave = undefined; };
-  }, [flushSave]);
+  }, [flushSave, embed, persistNow]);
 
   const setDocFromHtml = useCallback((html: string) => {
     const v = viewRef.current;
@@ -1907,6 +1949,7 @@ export default function Editor({
   // Browser back/forward moves between documents opened in this tab, and in
   // and out of the start screen (/welcome).
   useEffect(() => {
+    if (embed) return;
     const onPop = () => {
       setWelcomeOpen(window.location.pathname === "/welcome");
       const id = new URLSearchParams(window.location.search).get("doc");
@@ -1914,12 +1957,15 @@ export default function Editor({
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [switchFile]);
+  }, [switchFile, embed]);
 
   // Shared path for new blank documents, templates, and opened files.
   // Members get a new document in their list; guests have exactly ONE document,
   // so this replaces it (confirm + a safety snapshot into version history first).
   const addNewDocument = useCallback(async (name: string, html: string) => {
+    // Embed mode shows exactly one document and never creates or switches to another; what
+    // templates and import should do there (when the host leaves them on) is not settled yet.
+    if (embed) return;
     try { parseHtmlToDoc(html); }
     catch { toast.error(sectionLabels(locale).unsupportedModel); return; }
     if (isAuthedRef.current) {
@@ -1973,7 +2019,7 @@ export default function Editor({
       syncUrlToDoc(id);
       try { host.guestStore.writeActiveId(id); } catch {}
     }
-  }, [applyFiles, confirmDialog, host, flushSave, setDocFromHtml, syncUrlToDoc, locale, t.dialog.replaceDocBody, t.dialog.replaceDocConfirm, t.dialog.replaceDocTitle, t.toast.createFailed]);
+  }, [embed, applyFiles, confirmDialog, host, flushSave, setDocFromHtml, syncUrlToDoc, locale, t.dialog.replaceDocBody, t.dialog.replaceDocConfirm, t.dialog.replaceDocTitle, t.toast.createFailed]);
 
   const createFile = useCallback(() => {
     return addNewDocument(t.sidebar.untitled, "<p></p>");
@@ -2296,6 +2342,7 @@ export default function Editor({
           pageNumbers,
           pageNumberFormat,
           pdfFontUrl: assets && ((name: string) => assets.pdfFontUrl(name)),
+          absoluteUrls: !!host.embed,
         },activeSnapshot && v && !v.isDestroyed && v.state.doc === activeSnapshot ? v : undefined), `${safe}.pdf`);
       } else if (fmt === "md") {
         downloadBlob(new Blob([docToMarkdown(doc)], { type: "text/markdown" }), `${safe}.md`);
@@ -2432,7 +2479,7 @@ export default function Editor({
   }, [showRuler]);
   const toggleSpellcheck = useCallback(() => setSpellcheckOn((s) => !s), []);
   const toggleFocusMode = useCallback(() => setFocusMode((f) => !f), []);
-  const saveNow = useCallback(() => { flushSave(); toast.success(t.toast.saved); }, [flushSave]);
+  const saveNow = useCallback(() => { if (embed) persistNow(); else flushSave(); toast.success(t.toast.saved); }, [embed, flushSave, persistNow]);
   const copyActiveDocLink = useCallback(() => copyDocLink(activeIdRef.current), [copyDocLink]);
   const deleteActiveDoc = useCallback(() => deleteFile(activeIdRef.current), [deleteFile]);
 
@@ -2706,6 +2753,14 @@ export default function Editor({
     refreshDocInfo(view.state);
     view.focus();
     return () => {
+      // Embed mode: the host may unmount the editor (another document, its own navigation)
+      // within the save debounce. Send the unsaved edit now, while the view still exists.
+      if (host.embed) {
+        if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+        const pending = pendingSaveRef.current;
+        pendingSaveRef.current = null;
+        if (pending?.id) host.documents.update(pending.id, serializeDoc(pending.state.doc)).catch(() => {});
+      }
       window.removeEventListener("pointerdown", resetEmptyBackspaces);
       noteHost?.removeEventListener("click", handlePageNote);
       noteHost?.removeEventListener("keydown", handlePageNote);
@@ -2724,7 +2779,7 @@ export default function Editor({
   }, [showSectionMarkers, locale]);
 
   const applyPreferences = useCallback((p: Record<string, unknown>) => {
-    if (p.theme === "dark" || p.theme === "light") {
+    if (!embed && (p.theme === "dark" || p.theme === "light")) {
       const dark = p.theme === "dark";
       setIsDark(dark);
       document.documentElement.classList.toggle("dark", dark);
@@ -2747,8 +2802,8 @@ export default function Editor({
     if (typeof p.spellcheck === "boolean") setSpellcheckOn(p.spellcheck);
     if (typeof p.toolbar === "boolean") setShowToolbar(p.toolbar);
     if (typeof p.ruler === "boolean") setShowRuler(p.ruler);
-    if (isLocale(p.locale)) setLocale(p.locale);
-  }, [setLocale]);
+    if (!embed && isLocale(p.locale)) setLocale(p.locale);
+  }, [embed, setLocale]);
 
   // Load documents + preferences once the session resolves (DB when signed in, localStorage for guests).
   useEffect(() => {
@@ -2772,21 +2827,23 @@ export default function Editor({
     const cleanup = () => { cancelled = true; controller.abort(); window.clearTimeout(timeout); };
     if (sessionPending) return cleanup;
     prefsLoadedRef.current = false;
-    const deepLinkId = deepLinkUsedRef.current ? null : initialDeepLinkId;
+    const deepLinkId = embed ? initialDeepLinkId : deepLinkUsedRef.current ? null : initialDeepLinkId;
     // Show the start screen *before* the documents load, so signing in doesn't
     // flash the editor first. A ?doc=… deep link goes straight to the editor.
     const welcomeUid = authUser?.id ?? "";
-    if (authUser && !initialDeepLinkId && welcomedForRef.current !== welcomeUid) {
+    if (authUser && !embed && !initialDeepLinkId && welcomedForRef.current !== welcomeUid) {
       welcomedForRef.current = welcomeUid;
       openHome(false);
     }
     (async () => {
-      if (authUser) {
+      if (authUser || embed) {
         // Request the active body and list together, outside the queue used by
         // writes and without putting preferences ahead of the document.
         const boot = await host.documents.bootstrap(deepLinkId, controller.signal);
         let docs = boot.documents;
         if (cancelled) return;
+        // Embed mode: the host's document or nothing; this device's guest library is not the host's.
+        if (embed && !docs.some((d) => d.id === deepLinkId)) throw new Error("Document unavailable");
         if (!docs.length) {
           // A damaged or restricted local store must not block a cloud account.
           let guestCopy: EditorGuestLibrary | null = null;
@@ -2868,12 +2925,13 @@ export default function Editor({
   }, [authUser?.id, sessionPending, startupAttempt]);
 
   // Persist preferences to the user's metadata (signed-in only), debounced.
+  const prefTheme = embed ? null : isDark ? "dark" : "light";
+  const prefLocale = embed ? null : locale;
   useEffect(() => {
     if (!isAuthed || !prefsLoadedRef.current) return;
     if (prefsSaveTimer.current) clearTimeout(prefsSaveTimer.current);
     prefsSaveTimer.current = setTimeout(() => {
-      host.preferences.save({
-        theme: isDark ? "dark" : "light",
+      const editing = {
         zoom: zoomPercent,
         margin: pageMarginCm,
         orientation: pageOrientation,
@@ -2885,8 +2943,10 @@ export default function Editor({
         spellcheck: spellcheckOn,
         toolbar: showToolbar,
         ruler: showRuler,
-        locale,
-      }).catch(() => {
+      };
+      // Embed mode: theme and language are the host's, never saved as editor preferences.
+      host.preferences.save(prefTheme === null || prefLocale === null ? editing
+        : { theme: prefTheme, ...editing, locale: prefLocale }).catch(() => {
         // Warn once per session — repeating it on every settings tweak would nag.
         if (prefsErrorShownRef.current) return;
         prefsErrorShownRef.current = true;
@@ -2894,8 +2954,8 @@ export default function Editor({
       });
     }, 700);
   }, [
-    host, isAuthed, isDark, zoomPercent, pageMarginCm, pageOrientation, paperBgColor,
-    spellLang, printHeaderFooter, pageNumbers, pageNumberFormat, spellcheckOn, showToolbar, showRuler, locale,
+    host, isAuthed, prefTheme, zoomPercent, pageMarginCm, pageOrientation, paperBgColor,
+    spellLang, printHeaderFooter, pageNumbers, pageNumberFormat, spellcheckOn, showToolbar, showRuler, prefLocale,
   ]);
 
   const handleInsertTable = useCallback((rows: number, cols: number) => {
@@ -3204,23 +3264,30 @@ export default function Editor({
   useEffect(() => () => { window.speechSynthesis?.cancel(); }, []);
 
   const toggleDark = useCallback(() => {
+    if (embed) return; // the host owns the theme
     setIsDark((prev) => {
       const next = !prev;
       document.documentElement.classList.toggle("dark", next);
       try { localStorage.setItem("wordpad-theme", next ? "dark" : "light"); } catch {}
       return next;
     });
-  }, []);
+  }, [embed]);
 
   // Sync dark-mode state with the class applied pre-paint by the layout script
   useEffect(() => {
+    if (embed) return;
     setIsDark(document.documentElement.classList.contains("dark"));
-  }, []);
+  }, [embed]);
 
-  // Browser tab title reflects the active document
+  // Browser tab title reflects the active document (embed mode: only through the host's formatter)
+  const embedTitle = embed?.title;
   useEffect(() => {
+    if (embed) {
+      if (embedTitle) document.title = embedTitle(docTitle || t.sidebar.untitled);
+      return;
+    }
     document.title = `${docTitle || t.sidebar.untitled} — EDTRDocs`;
-  }, [docTitle, t.sidebar.untitled]);
+  }, [docTitle, t.sidebar.untitled, embed, embedTitle]);
 
   // Keep the search plugin in sync with the find panel inputs
   useEffect(() => {
@@ -3368,12 +3435,13 @@ export default function Editor({
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !(e.ctrlKey || e.metaKey)) return;
       if (e.key === "p") { e.preventDefault(); handlePrint(); }
-      else if (e.key === "s") { e.preventDefault(); flushSave(); }
-      else if (e.key === "o") { e.preventDefault(); openFileDialog(); }
+      else if (e.key === "s") { e.preventDefault(); if (embed) persistNow(); else flushSave(); }
+      // Import off: Cmd/Ctrl+O is left to the host (and the browser).
+      else if (e.key === "o" && canImport) { e.preventDefault(); openFileDialog(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handlePrint, flushSave, openFileDialog]);
+  }, [handlePrint, flushSave, openFileDialog, embed, persistNow, canImport]);
 
   // Spellcheck toggle + language apply directly to the contenteditable element
   useEffect(() => {
@@ -3442,13 +3510,20 @@ export default function Editor({
     }
   }, []);
 
+  // Frame-anchored overlays: the viewport on wordpad.info, the editor's root in embed mode.
+  const overlay = embed ? "absolute" : "fixed";
   void tick; // re-render on every transaction so the match counter stays fresh
   const searchInfo = findOpen && viewRef.current ? getSearchState(viewRef.current) : undefined;
   const matchTotal = searchInfo?.matches.length ?? 0;
   const matchCurrent = matchTotal > 0 ? (searchInfo!.current + 1) : 0;
 
   return (
-    <div className="flex h-screen">
+    // Embed mode: fill the host's container and be the stacking context and containing block of the
+    // editor's frame-anchored overlays (find panel, focus pill, own dialogs), which are absolute
+    // there instead of fixed. Overlays placed at viewport coordinates (link card, slash menu, image
+    // toolbar anchor) stay fixed: a fixed containing block (contain/transform) would shift them by
+    // the host's chrome.
+    <div className={embed ? "relative isolate flex h-full" : "flex h-screen"}>
       {/* Hidden inputs for image insert and file open */}
       <input
         ref={imageInputRef}
@@ -3473,7 +3548,7 @@ export default function Editor({
         }}
       />
       {/* Main column */}
-      <div className="flex h-screen flex-1 min-w-0 flex-col overflow-hidden">
+      <div className={"flex " + (embed ? "h-full" : "h-screen") + " flex-1 min-w-0 flex-col overflow-hidden"}>
       {!focusMode && (
       <MenuBar
         headerCollapsed={chromeCollapsed}
@@ -3557,6 +3632,11 @@ export default function Editor({
         onLogin={openAuth}
         onLogout={logout}
         onOpenProfile={openProfile}
+        embedded={!!embed}
+        canImport={canImport}
+        canExport={canExport}
+        canVersions={canVersions}
+        canTemplates={canTemplates}
       />
       )}
       {user && !user.emailVerified && !verifyDismissed && (
@@ -3581,6 +3661,7 @@ export default function Editor({
           onImageAdd={handleImageAdd}
           tick={tick}
           compact={chromeCollapsed}
+          nativeEmoji={embed?.features?.emojiImages === false}
         />
       )}
       {bibliographyLayoutError && <div role="alert" data-bibliography-layout-alert className="border-b bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{({tr:"Kaynakça güncellenemedi",fr:"Impossible de mettre à jour la bibliographie",zh:"无法更新参考文献",ar:"تعذر تحديث المراجع"} as Record<string,string>)[locale] || "Bibliography could not update"}: {bibliographyLayoutError}</div>}
@@ -3652,7 +3733,7 @@ export default function Editor({
           type="button"
           onClick={() => setFocusMode(false)}
           title={`${t.status.exitFocusMode} (Esc)`}
-          className="fixed right-4 top-4 z-[1100] flex items-center gap-1.5 rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-md backdrop-blur hover:text-foreground"
+          className={overlay + " right-4 top-4 z-[1100] flex items-center gap-1.5 rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-md backdrop-blur hover:text-foreground"}
         >
           <ArrowsInSimple size={14} /> {t.status.exitFocusMode}
         </button>
@@ -3702,7 +3783,7 @@ export default function Editor({
         </Popover>
       )}
       {cropDialogOpen && cropSource && (
-        <div className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4">
+        <div className={overlay + " inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4"}>
           <div role="dialog" aria-modal="true" aria-label={t.dialog.cropImage} className="w-full max-w-4xl rounded-lg border border-border bg-card text-card-foreground p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold">{t.dialog.cropImage}</h3>
@@ -3750,7 +3831,7 @@ export default function Editor({
       )}
       {linkDialog && (
         <div
-          className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4"
+          className={overlay + " inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4"}
           onMouseDown={(e) => { if (e.target === e.currentTarget) setLinkDialog(null); }}
         >
           <div role="dialog" aria-modal="true" aria-label={linkDialog.mode === "link" ? t.dialog.insertLink : t.dialog.insertImageUrl} className="w-full max-w-sm rounded-lg border border-border bg-popover text-popover-foreground p-4 shadow-2xl">
@@ -3841,7 +3922,7 @@ export default function Editor({
         </div>
       )}
       {findOpen && (
-        <div className="fixed right-4 top-20 z-[1250] w-[330px] rounded-md border border-border bg-popover text-popover-foreground shadow-lg p-2.5 space-y-2">
+        <div className={overlay + " right-4 top-20 z-[1250] w-[330px] rounded-md border border-border bg-popover text-popover-foreground shadow-lg p-2.5 space-y-2"}>
           <div className="flex items-center gap-1.5">
             <input
               ref={findInputRef}
@@ -3980,10 +4061,10 @@ export default function Editor({
       {!focusMode && (
       <div className="border-t border-border bg-card/95 px-2 py-1 text-[11px] leading-none relative">
         {/* Brand watermark, centered — only on small screens where the header brand is hidden */}
-        <div className="font-brand pointer-events-none absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 hidden max-[799px]:flex items-center justify-center select-none leading-none opacity-60">
+        {!embed && <div className="font-brand pointer-events-none absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 hidden max-[799px]:flex items-center justify-center select-none leading-none opacity-60">
           <span className="text-sm font-bold tracking-tight text-muted-foreground">EDTR</span>
           <span className="text-xs font-semibold tracking-wider text-muted-foreground">DOCS</span>
-        </div>
+        </div>}
         <div className="relative z-10 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-muted-foreground">
             <span className="max-[520px]:hidden"><span className="font-medium text-foreground">{docInfo.selectedType}</span></span>
@@ -4098,7 +4179,7 @@ export default function Editor({
               </Popover>
             </label>
             )}
-            <button
+            {!embed && <button
               type="button"
               onClick={toggleDark}
               title={uiText(t, isDark ? "Switch to light mode" : "Switch to dark mode")}
@@ -4106,7 +4187,7 @@ export default function Editor({
               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-input bg-background text-muted-foreground shadow-xs hover:bg-accent/70 hover:text-foreground transition-colors"
             >
               {isDark ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
+            </button>}
           </div>
         </div>
       </div>
@@ -4114,7 +4195,7 @@ export default function Editor({
       </div>
       {versionsOpen && (
         <div
-          className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4"
+          className={overlay + " inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4"}
           onMouseDown={(e) => { if (e.target === e.currentTarget) setVersionsOpen(false); }}
         >
           <div
@@ -4190,7 +4271,7 @@ export default function Editor({
       )}
       {shortcutsOpen && (
         <div
-          className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4"
+          className={overlay + " inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4"}
           onMouseDown={(e) => { if (e.target === e.currentTarget) setShortcutsOpen(false); }}
         >
           <div role="dialog" aria-modal="true" aria-label={t.dialog.shortcuts} className="w-full max-w-md rounded-lg border border-border bg-popover text-popover-foreground p-4 shadow-2xl">
@@ -4227,7 +4308,7 @@ export default function Editor({
         if (loadedIdRef.current !== runningEditor.id) { toast.error(tRef.current.toast.openFailed); return; }
         updateDocumentLayout(layout => ({ ...layout, running: { ...layout.running, ...slots } }));
       }} /></Suspense>}
-      {documentLoadError && <div role="alert" className="fixed bottom-4 inset-x-4 z-50 rounded border bg-background p-3 text-sm text-destructive">{sectionLabels(locale).unsupportedModel}</div>}
+      {documentLoadError && <div role="alert" className={overlay + " bottom-4 inset-x-4 z-50 rounded border bg-background p-3 text-sm text-destructive"}>{sectionLabels(locale).unsupportedModel}</div>}
       {tabsOpen && viewRef.current && <Suspense fallback={null}><TabsDialog view={viewRef.current} onClose={() => setTabsOpen(false)} /></Suspense>}
       {bibliographyDialog && viewRef.current && <Suspense fallback={null}><BibliographyDialog view={viewRef.current} fieldId={bibliographyDialog.fieldId} onClose={() => setBibliographyDialog(null)} /></Suspense>}
       {noteDialog && viewRef.current && <Suspense fallback={null}><NotesDialog view={viewRef.current} request={noteDialog} onClose={() => setNoteDialog(null)} /></Suspense>}
@@ -4244,7 +4325,7 @@ export default function Editor({
           <host.ui.SignInDialog open={authOpen} onClose={closeAuth} />
         </Suspense>
       )}
-      <WelcomeScreen
+      {!embed && <WelcomeScreen
         open={welcomeOpen}
         onClose={closeHome}
         isAuthed={isAuthed}
@@ -4269,9 +4350,9 @@ export default function Editor({
         onLogout={logout}
         sessionLoading={sessionPending}
         brandCredit={host.ui.BrandCredit}
-      />
+      />}
       {askDialogs}
-      <Toaster />
+      {!embed?.toast && <Toaster />}
     </div>
   );
 }

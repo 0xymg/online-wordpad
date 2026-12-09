@@ -116,9 +116,10 @@ npm run build  # Production build
 npm run lint   # editor import boundary (scripts/editor-boundary.mjs), then ESLint
 npm run build:docs-core    # @edtr/docs-core → packages/docs-core/dist (esbuild + React Compiler)
 npm run harness:docs-core  # dist’i Next dışında çalıştırır: http://localhost:3151/pad
+npm run harness:docs-core -- --embed   # embed modu: editör sahte bir host çerçevesinde (üst bar + kenar çubuğu)
 ```
 
-Editör başka ürünlere `@edtr/docs-core` paketiyle gider; dosyalar yerinde kalır. wordpad.info editörü, kimliği ve dil bağlamını bu girişten (`@edtr/docs-core` path alias’ı) import eder ve kaynaktan derler. Ürüne özgü şeyler (oturum, depolama, giriş diyaloğu, `BrandCredit`, PDF font adresleri, service worker) `EditorHost` (wordpad-host.tsx) veya sarmalayıcı tarafındadır. Sınır kontrolü paketin girişinden başlar. Ayrıntılar `packages/docs-core/README.md` dosyasında.
+Editör başka ürünlere `@edtr/docs-core` paketiyle gider; dosyalar yerinde kalır. wordpad.info editörü, kimliği ve dil bağlamını bu girişten (`@edtr/docs-core` path alias’ı) import eder ve kaynaktan derler. Ürüne özgü şeyler (oturum, depolama, giriş diyaloğu, `BrandCredit`, PDF font adresleri, service worker) `EditorHost` (wordpad-host.tsx) veya sarmalayıcı tarafındadır. `EditorHost.embed` (embed modu: tek belge, URL/tema/başlık yazmaz, ürün kromu gizli) yalnız gömen ürünler içindir; wordpad.info vermez ve davranışı aynı kalmalıdır. Sınır kontrolü paketin girişinden başlar. Ayrıntılar `packages/docs-core/README.md` dosyasında.
 
 ---
 

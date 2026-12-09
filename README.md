@@ -91,6 +91,8 @@ npm run build:docs-core
                 # The editor as a library (@edtr/docs-core) → packages/docs-core/dist
 npm run harness:docs-core
                 # The built library outside Next, at http://localhost:3151/pad (the probes accept it as --base)
+npm run harness:docs-core -- --embed
+                # The same in embed mode: the editor inside a fake host frame (top bar, sidebar), all features off
 ```
 
 The checks drive Chromium through Playwright, which is not a dependency of the app: set `PLAYWRIGHT_MODULE` to an installed `playwright` or `playwright-core`, `CHROMIUM_PATH` to a browser, and `PDF_PYTHON` to a Python with `pypdf`, `pdfplumber` and `Pillow`. `docs/check-baseline.json` and `docs/perf-baseline.json` are the recorded references; compare only on the same browser build.
