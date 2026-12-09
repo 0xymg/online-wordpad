@@ -3657,6 +3657,7 @@ export default function Editor({
         onOpenProfile={openProfile}
         embedded={!!embed}
         titleBar={showTitleBar}
+        hostMenu={embed?.menu}
         canImport={canImport}
         canExport={canExport}
         canVersions={canVersions}

@@ -8,7 +8,9 @@ import type { NoteKind } from "@/lib/document-notes";
 import { FOOTNOTE_EDITING_ENABLED } from "@/lib/note-features";
 import { noteLabels } from "@/lib/note-labels";
 
-import { memo, useRef, useSyncExternalStore } from "react";
+import { memo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { EditorEmbed } from "./editor-host";
 import {
   Menubar,
   MenubarContent,
@@ -21,7 +23,9 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
   MenubarCheckboxItem,
+  MenubarSubOffset,
 } from "@/components/ui/menubar";
+import type { ComponentProps } from "react";
 import { EditorView } from "prosemirror-view";
 import { undo, redo } from "prosemirror-history";
 import { toggleMark } from "prosemirror-commands";
@@ -138,6 +142,8 @@ interface MenuBarProps {
   embedded?: boolean;
   /** Embed mode: the host shows the document name itself; no title bar is rendered. */
   titleBar?: boolean;
+  /** Embed mode: the menus as one menu button in the host's bar (EditorEmbed.menu). */
+  hostMenu?: EditorEmbed["menu"];
   /** Feature switches of an embedding host (default on). */
   canImport?: boolean;
   canExport?: boolean;
@@ -158,6 +164,43 @@ const LINE_SPACINGS: Array<{ key: "single" | "num" | "double" | "reset"; num?: s
   { key: "double", value: 2 },
   { key: "reset", value: null },
 ];
+
+const noSlot = () => () => {};
+const nullSlot = () => null;
+// A phone: no room beside the host's menu for a submenu, so each one opens over its parent, 24px in.
+const NARROW = "(max-width: 639px)";
+const subscribeNarrow = (onChange: () => void) => {
+  const m = window.matchMedia(NARROW);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+};
+const narrowNow = () => window.matchMedia(NARROW).matches;
+const STACKED_SUB_OFFSET = -184; // the host menu's 13rem (208px) less 24px
+
+/** One of the seven menus: its own menu in the menu row, or a submenu of the host's menu button. */
+function MenuGroup({ label, sub, triggerClass, triggerRef, contentProps, children }: {
+  label: string;
+  sub: boolean;
+  triggerClass: string;
+  triggerRef?: React.Ref<HTMLButtonElement>;
+  contentProps?: Omit<ComponentProps<typeof MenubarContent>, "children">;
+  children: ReactNode;
+}) {
+  if (sub) {
+    return (
+      <MenubarSub>
+        <MenubarSubTrigger>{label}</MenubarSubTrigger>
+        <MenubarSubContent className="max-h-[min(70dvh,560px)] max-w-[calc(100vw-2rem)] overflow-y-auto">{children}</MenubarSubContent>
+      </MenubarSub>
+    );
+  }
+  return (
+    <MenubarMenu>
+      <MenubarTrigger ref={triggerRef} className={triggerClass}>{label}</MenubarTrigger>
+      <MenubarContent {...contentProps}>{children}</MenubarContent>
+    </MenubarMenu>
+  );
+}
 
 /** Back to the start screen — documents, templates, and recent files. */
 function HomeBtn({ onClick, label }: { onClick: () => void; label: string }) {
@@ -216,7 +259,7 @@ function MenuBar({
   pageNumbers, onPageNumbersChange, pageNumberFormat, onPageNumberFormatChange,
   isDark, onToggleDark,
   user, onLogin, onLogout, onOpenProfile,
-  embedded = false, titleBar = true, canImport = true, canExport = true, canVersions = true, canTemplates = true,
+  embedded = false, titleBar = true, hostMenu, canImport = true, canExport = true, canVersions = true, canTemplates = true,
 }: MenuBarProps) {
   const t = useT();
   const isMac = useSyncExternalStore(subscribePlatform, macPlatform, serverPlatform);
@@ -301,88 +344,20 @@ function MenuBar({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const restoreEditorAfterReferenceUpdate = useRef(false);
   const insertTriggerRef = useRef<HTMLButtonElement>(null);
+  const hosted = !!hostMenu;
+  const slot = useSyncExternalStore(hostMenu?.slot.subscribe ?? noSlot, hostMenu?.slot.getSnapshot ?? nullSlot, nullSlot);
+  const narrow = useSyncExternalStore(hostMenu ? subscribeNarrow : noSlot, hostMenu ? narrowNow : serverPlatform, serverPlatform);
 
   const goHome = () => {
     if (user || embedded) onShowHome();
     else window.location.href = "/";
   };
 
-  return (
-    <div className="border-b border-border bg-card">
-      {/* Top bar: brand on the left, document title centered, account on the right */}
-      {titleBar && <div className="editor-title-bar" data-collapsed={headerCollapsed} aria-hidden={headerCollapsed} inert={headerCollapsed}>
-      <div className="min-h-0 overflow-hidden">
-      <div className="relative flex min-h-9 flex-wrap items-center border-b border-border/60 px-3 sm:h-9 sm:flex-nowrap">
-        {!embedded && <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-brand shrink-0 select-none leading-none">
-            <span className="text-lg font-bold tracking-tight text-foreground dark:text-[#FFFFE3]">EDTR</span>
-            <span className="text-sm font-semibold tracking-wider text-muted-foreground dark:text-[#FFFFE3]/70">DOCS</span>
-          </span>
-        </div>}
-        <div className="pointer-events-none order-last flex w-full items-center justify-center border-t border-border/60 py-1 sm:absolute sm:inset-x-0 sm:order-none sm:w-auto sm:border-0 sm:py-0">
-          <div className="group pointer-events-auto flex items-center">
-            <input
-              ref={titleInputRef}
-              data-document-title
-              dir="auto"
-              value={docTitle}
-              onChange={(e) => onTitleChange(e.target.value)}
-              onFocus={(e) => e.target.select()}
-              spellCheck={false}
-              aria-label={t.header.documentTitle}
-              className="w-[220px] max-w-[70vw] sm:max-w-[42vw] truncate rounded border border-transparent bg-transparent px-2 py-0.5 text-center text-[13px] text-foreground/80 outline-none hover:border-border focus:border-border focus:bg-background"
-            />
-            <button
-              type="button"
-              aria-label={t.header.renameDocument}
-              onClick={() => { titleInputRef.current?.focus(); titleInputRef.current?.select(); }}
-              className="ms-0.5 rounded p-1 text-muted-foreground opacity-60 transition-opacity hover:bg-accent hover:text-foreground group-focus-within:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <PencilSimple size={13} />
-            </button>
-          </div>
-        </div>
-        {!embedded && <div className="ms-auto flex items-center gap-1.5">
-          <Select value={locale} onValueChange={(v) => setLocale(v as typeof locale)}>
-            <SelectTrigger
-              size="sm"
-              aria-label={t.locale.label}
-              title={t.locale.label}
-              className="h-6 border-transparent bg-transparent px-1.5 text-[11px] text-foreground/70 shadow-none hover:border-border hover:bg-background"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {LOCALES.map((code) => (
-                <SelectItem key={code} value={code} className="text-xs">
-                  {LOCALE_NAMES[code]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {user ? (
-            <AccountMenu user={user} onOpenProfile={onOpenProfile} onLogout={onLogout} />
-          ) : (
-            <button
-              type="button"
-              onClick={onLogin}
-              className="flex items-center gap-1 rounded px-2 py-0.5 text-xs transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <SignIn size={13} /> {t.header.logIn}
-            </button>
-          )}
-        </div>}
-      </div>
-      </div>
-      </div>}
-      {/* Menu row stays available while the title bar is collapsed. */}
-      <Menubar className="h-8 rounded-none border-0 bg-transparent px-0">
-      <div className="max-w-[800px] w-full mx-auto flex items-center gap-[15px]">
-      <HomeBtn onClick={goHome} label={t.header.home} />
+  // The seven menus: the menu row's, or the submenus of the host's menu button.
+  const menuGroups = (
+    <>
       {/* File */}
-      <MenubarMenu>
-        <MenubarTrigger className={TRIGGER}>{t.menu.file}</MenubarTrigger>
-        <MenubarContent>
+      <MenuGroup label={t.menu.file} sub={hosted} triggerClass={TRIGGER}>
           <MenubarItem onClick={goHome}>{t.file.home}</MenubarItem>
           {(!embedded || canTemplates || canImport) && <MenubarSeparator />}
           {!embedded && <MenubarItem onClick={onNewDoc}>{t.file.new}</MenubarItem>}
@@ -486,13 +461,10 @@ function MenuBar({
           <MenubarItem variant="destructive" onClick={onDeleteDoc}>
             {t.file.deleteDoc}
           </MenubarItem>
-        </MenubarContent>
-      </MenubarMenu>
+      </MenuGroup>
 
       {/* Edit */}
-      <MenubarMenu>
-        <MenubarTrigger className={TRIGGER}>{t.menu.edit}</MenubarTrigger>
-        <MenubarContent>
+      <MenuGroup label={t.menu.edit} sub={hosted} triggerClass={TRIGGER}>
           <MenubarItem onClick={() => cmd(undo)}>
             {t.edit.undo} <MenubarShortcut>Ctrl+Z</MenubarShortcut>
           </MenubarItem>
@@ -529,13 +501,10 @@ function MenuBar({
           }}>
             {t.edit.selectAll} <MenubarShortcut>Ctrl+A</MenubarShortcut>
           </MenubarItem>
-        </MenubarContent>
-      </MenubarMenu>
+      </MenuGroup>
 
       {/* View */}
-      <MenubarMenu>
-        <MenubarTrigger className={TRIGGER}>{t.menu.view}</MenubarTrigger>
-        <MenubarContent>
+      <MenuGroup label={t.menu.view} sub={hosted} triggerClass={TRIGGER}>
           <MenubarSub>
             <MenubarSubTrigger>{t.view.zoom}</MenubarSubTrigger>
             <MenubarSubContent>
@@ -608,19 +577,16 @@ function MenuBar({
           >
             {t.view.fullScreen} <MenubarShortcut>F11</MenubarShortcut>
           </MenubarItem>
-        </MenubarContent>
-      </MenubarMenu>
+      </MenuGroup>
 
       {/* Insert */}
-      <MenubarMenu>
-        <MenubarTrigger ref={insertTriggerRef} className={TRIGGER}>{t.menu.insert}</MenubarTrigger>
-        <MenubarContent onCloseAutoFocus={event => {
+      <MenuGroup label={t.menu.insert} sub={hosted} triggerClass={TRIGGER} triggerRef={insertTriggerRef} contentProps={{ onCloseAutoFocus: event => {
           if (!restoreEditorAfterReferenceUpdate.current) return;
           restoreEditorAfterReferenceUpdate.current = false;
           event.preventDefault();
           const view = viewRef.current, active = document.activeElement;
           if (view && !view.isDestroyed && active !== view.dom && (active === document.body || active === insertTriggerRef.current || (event.currentTarget instanceof HTMLElement && event.currentTarget.contains(active)))) view.focus();
-        }}>
+        }}}>
           <MenubarItem onClick={onLinkAdd}>
             {t.insert.link} <MenubarShortcut>Ctrl+K</MenubarShortcut>
           </MenubarItem>
@@ -685,13 +651,10 @@ function MenuBar({
               ))}
             </MenubarSubContent>
           </MenubarSub>
-        </MenubarContent>
-      </MenubarMenu>
+      </MenuGroup>
 
       {/* Format */}
-      <MenubarMenu>
-        <MenubarTrigger className={TRIGGER}>{t.menu.format}</MenubarTrigger>
-        <MenubarContent>
+      <MenuGroup label={t.menu.format} sub={hosted} triggerClass={TRIGGER}>
           <MenubarItem onClick={() => cmd(toggleMark(schema.marks.strong))}>
             {t.format.bold} <MenubarShortcut>Ctrl+B</MenubarShortcut>
           </MenubarItem>
@@ -806,13 +769,10 @@ function MenuBar({
           <MenubarItem onClick={onClearFormatting}>
             {t.format.clearFormatting}
           </MenubarItem>
-        </MenubarContent>
-      </MenubarMenu>
+      </MenuGroup>
 
       {/* Table */}
-      <MenubarMenu>
-        <MenubarTrigger className={TRIGGER}>{t.menu.table}</MenubarTrigger>
-        <MenubarContent>
+      <MenuGroup label={t.menu.table} sub={hosted} triggerClass={TRIGGER}>
           <MenubarSub>
             <MenubarSubTrigger>{t.tableMenu.insertTable}</MenubarSubTrigger>
             <MenubarSubContent>
@@ -839,18 +799,117 @@ function MenuBar({
           <MenubarItem onClick={() => cmd(deleteRow)}>{t.tableMenu.deleteRow}</MenubarItem>
           <MenubarItem onClick={() => cmd(deleteColumn)}>{t.tableMenu.deleteColumn}</MenubarItem>
           <MenubarItem variant="destructive" onClick={() => cmd(deleteTable)}>{t.tableMenu.deleteTable}</MenubarItem>
-        </MenubarContent>
-      </MenubarMenu>
+      </MenuGroup>
 
       {/* Help */}
-      <MenubarMenu>
-        <MenubarTrigger className={TRIGGER}>{t.menu.help}</MenubarTrigger>
-        <MenubarContent>
+      <MenuGroup label={t.menu.help} sub={hosted} triggerClass={TRIGGER}>
           <MenubarItem onClick={onShowShortcuts}>{t.help.shortcuts}</MenubarItem>
           {!embedded && <MenubarSeparator />}
           {!embedded && <MenubarItem onClick={onShowAbout}>{t.help.about}</MenubarItem>}
-        </MenubarContent>
-      </MenubarMenu>
+      </MenuGroup>
+    </>
+  );
+
+  if (hosted) {
+    return slot
+      ? createPortal(
+          <Menubar className="h-auto border-0 bg-transparent p-0 shadow-none">
+            <MenubarMenu>
+              <MenubarTrigger asChild>{hostMenu!.trigger}</MenubarTrigger>
+              <MenubarContent
+                className="w-[13rem]"
+                onCloseAutoFocus={(event) => {
+                  // back to the text after a command, as a click in the menu row would leave it;
+                  // a dialog a command opened keeps its focus
+                  restoreEditorAfterReferenceUpdate.current = false;
+                  const view = viewRef.current, active = document.activeElement;
+                  if (!view || view.isDestroyed) return;
+                  event.preventDefault();
+                  if (active === null || active === document.body || (event.currentTarget instanceof HTMLElement && event.currentTarget.contains(active))) view.focus();
+                }}
+              >
+                <MenubarSubOffset value={narrow ? STACKED_SUB_OFFSET : undefined}>{menuGroups}</MenubarSubOffset>
+              </MenubarContent>
+            </MenubarMenu>
+          </Menubar>,
+          slot,
+        )
+      : null;
+  }
+
+  return (
+    <div className="border-b border-border bg-card">
+      {/* Top bar: brand on the left, document title centered, account on the right */}
+      {titleBar && <div className="editor-title-bar" data-collapsed={headerCollapsed} aria-hidden={headerCollapsed} inert={headerCollapsed}>
+      <div className="min-h-0 overflow-hidden">
+      <div className="relative flex min-h-9 flex-wrap items-center border-b border-border/60 px-3 sm:h-9 sm:flex-nowrap">
+        {!embedded && <div className="flex min-w-0 items-center gap-1.5">
+          <span className="font-brand shrink-0 select-none leading-none">
+            <span className="text-lg font-bold tracking-tight text-foreground dark:text-[#FFFFE3]">EDTR</span>
+            <span className="text-sm font-semibold tracking-wider text-muted-foreground dark:text-[#FFFFE3]/70">DOCS</span>
+          </span>
+        </div>}
+        <div className="pointer-events-none order-last flex w-full items-center justify-center border-t border-border/60 py-1 sm:absolute sm:inset-x-0 sm:order-none sm:w-auto sm:border-0 sm:py-0">
+          <div className="group pointer-events-auto flex items-center">
+            <input
+              ref={titleInputRef}
+              data-document-title
+              dir="auto"
+              value={docTitle}
+              onChange={(e) => onTitleChange(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              spellCheck={false}
+              aria-label={t.header.documentTitle}
+              className="w-[220px] max-w-[70vw] sm:max-w-[42vw] truncate rounded border border-transparent bg-transparent px-2 py-0.5 text-center text-[13px] text-foreground/80 outline-none hover:border-border focus:border-border focus:bg-background"
+            />
+            <button
+              type="button"
+              aria-label={t.header.renameDocument}
+              onClick={() => { titleInputRef.current?.focus(); titleInputRef.current?.select(); }}
+              className="ms-0.5 rounded p-1 text-muted-foreground opacity-60 transition-opacity hover:bg-accent hover:text-foreground group-focus-within:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <PencilSimple size={13} />
+            </button>
+          </div>
+        </div>
+        {!embedded && <div className="ms-auto flex items-center gap-1.5">
+          <Select value={locale} onValueChange={(v) => setLocale(v as typeof locale)}>
+            <SelectTrigger
+              size="sm"
+              aria-label={t.locale.label}
+              title={t.locale.label}
+              className="h-6 border-transparent bg-transparent px-1.5 text-[11px] text-foreground/70 shadow-none hover:border-border hover:bg-background"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {LOCALES.map((code) => (
+                <SelectItem key={code} value={code} className="text-xs">
+                  {LOCALE_NAMES[code]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {user ? (
+            <AccountMenu user={user} onOpenProfile={onOpenProfile} onLogout={onLogout} />
+          ) : (
+            <button
+              type="button"
+              onClick={onLogin}
+              className="flex items-center gap-1 rounded px-2 py-0.5 text-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              <SignIn size={13} /> {t.header.logIn}
+            </button>
+          )}
+        </div>}
+      </div>
+      </div>
+      </div>}
+      {/* Menu row stays available while the title bar is collapsed. */}
+      <Menubar className="h-8 rounded-none border-0 bg-transparent px-0">
+      <div className="max-w-[800px] w-full mx-auto flex items-center gap-[15px]">
+      <HomeBtn onClick={goHome} label={t.header.home} />
+      {menuGroups}
       </div>
       </Menubar>
     </div>
