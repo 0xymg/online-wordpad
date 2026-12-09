@@ -93,7 +93,8 @@ const host: EditorHost = { /* … as above */, embed: {
   theme: hostThemeStore,                     // { subscribe, getSnapshot(): "light" | "dark" }, stable
   title: (name) => `${name} · Mornin`,       // optional; absent: document.title is left alone
   toast: (message, kind) => hostToast(message, kind), // optional; absent: the editor's own toaster
-  features: { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false },
+  name: hostNameStore,                       // optional; { subscribe, getSnapshot(): string }, stable
+  features: { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false, titleBar: false },
 } };
 
 <EditorShell key={id} host={host} documentId={id} />   // remount (key) to switch documents
@@ -113,6 +114,12 @@ const host: EditorHost = { /* … as above */, embed: {
 - **Chrome.** Hidden: the EDTRDOCS lockup and status-bar watermark, the language picker (title bar
   and View → Language), account / Log in, the dark-mode toggles, About (and its links), and the
   `features` that are off. The language comes from `EditorI18nContext` alone.
+- **Title.** `features.titleBar: false` drops the title bar (the name field above the menus); the
+  host shows the name in its own chrome, and File → Rename asks in a dialog. `name` is the host's
+  name for the document: every change is adopted (window title, export name; auto-titling stops
+  unless it is still an "Untitled" name) and is not sent back through `documents.rename`, and a
+  pending editor rename is dropped. Renames made in the editor (auto-title, File → Rename) still go
+  to `documents.rename`; the host echoes the stored name through `name`.
 - **Theme.** `isDark` follows `embed.theme`. The host puts `.dark` on `<html>` (or an ancestor of the
   editor and its portals); the editor never writes it, `wordpad-theme`, or a theme preference.
   `preferences.save` never carries `theme` or `locale`, and loaded values of either are ignored.

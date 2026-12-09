@@ -1130,6 +1130,7 @@ export default function Editor({
   const canExport = embed?.features?.export !== false;
   const canVersions = embed?.features?.versionHistory !== false;
   const canTemplates = embed?.features?.templates !== false;
+  const showTitleBar = embed?.features?.titleBar !== false;
   const hostThemeStore = embed?.theme ?? NO_HOST_THEME;
   const hostTheme = useSyncExternalStore(hostThemeStore.subscribe, hostThemeStore.getSnapshot, hostThemeStore.getSnapshot);
   // Module-level switches, set while this editor is mounted (one editor per page, as editorHandlers).
@@ -2206,6 +2207,27 @@ export default function Editor({
       });
     }, 600);
   }, [applyFiles, host]);
+
+  // Embed mode: the host's name for the open document (its own title field). Adopted as is,
+  // never sent back through documents.rename; a pending editor rename is dropped so it cannot
+  // overwrite the host's.
+  const hostName = embed?.name;
+  useEffect(() => {
+    if (!hostName) return;
+    const adopt = () => {
+      const name = hostName.getSnapshot();
+      if (!name) return;
+      const id = activeIdRef.current;
+      const file = filesRef.current.find((f) => f.id === id);
+      // Before bootstrap there is nothing to rename: the host's bootstrap carries its name.
+      if (!file || file.name === name) return;
+      if (renameTimer.current) { clearTimeout(renameTimer.current); renameTimer.current = null; }
+      setDocTitle(name);
+      applyFiles(filesRef.current.map((f) => (f.id === id ? { ...f, name } : f)));
+    };
+    adopt();
+    return hostName.subscribe(adopt);
+  }, [hostName, applyFiles]);
 
   // Auto-title "Untitled" documents from their first line. Stops as soon as the
   // user renames the document manually (title no longer matches the auto value).
@@ -3633,6 +3655,7 @@ export default function Editor({
         onLogout={logout}
         onOpenProfile={openProfile}
         embedded={!!embed}
+        titleBar={showTitleBar}
         canImport={canImport}
         canExport={canExport}
         canVersions={canVersions}

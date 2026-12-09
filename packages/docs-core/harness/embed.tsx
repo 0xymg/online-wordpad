@@ -69,6 +69,13 @@ const toastListeners = new Set<() => void>();
 let toastVersion = 0;
 
 let homeCalls = 0;
+// The host's name for the document (?hostTitle=1): renames from the editor are echoed back.
+let hostName = params.get("hostTitle") ? doc.name : "";
+const nameListeners = new Set<() => void>();
+const nameStore: NonNullable<EditorEmbed["name"]> = {
+  subscribe(fn) { nameListeners.add(fn); return () => { nameListeners.delete(fn); }; },
+  getSnapshot: () => hostName,
+};
 const signedOutPending = { user: undefined, pending: true };
 const guest = (method: string) => () => { log(`guestStore.${method}`); throw new Error("No guest storage in an embed host"); };
 
@@ -79,7 +86,12 @@ const host: EditorHost = {
     getHtml: async (id) => { log("documents.getHtml", id); return id === doc.id ? doc.html : null; },
     create: (name, html) => { log("documents.create", name, html); return noSuchDocument(); },
     update: async (id, html) => { log("documents.update", id, html); if (id === doc.id) doc.html = html; },
-    rename: async (id, name) => { log("documents.rename", id); if (id === doc.id) doc.name = name; },
+    rename: async (id, name) => {
+      log("documents.rename", id);
+      if (id !== doc.id) return;
+      doc.name = name;
+      if (params.get("hostTitle")) { hostName = name; for (const fn of nameListeners) fn(); }
+    },
     remove: async (id) => { log("documents.remove", id); },
   },
   versions: {
@@ -109,11 +121,16 @@ const host: EditorHost = {
     onHome: () => { homeCalls++; log("embed.onHome"); },
     theme: themeStore,
     title: params.get("title") ? (name) => `${name} · Host` : null,
+    // ?hostTitle=1: the host owns the name (no title bar; window.__embed.setName renames from "outside")
+    name: params.get("hostTitle") ? nameStore : undefined,
     toast: (message, kind) => {
       toasts.push({ message, kind }); toastVersion++;
       for (const fn of toastListeners) fn();
     },
-    features: featuresOn ? {} : { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false },
+    features: {
+      ...(featuresOn ? {} : { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false }),
+      ...(params.get("hostTitle") ? { titleBar: false } : {}),
+    },
   },
 };
 
@@ -121,6 +138,8 @@ let setMountedFromProbe: (on: boolean) => void = () => {};
 let mountedNow = true;
 window.__embed = {
   calls,
+  setName(name: string) { hostName = name; for (const fn of nameListeners) fn(); },
+  get name() { return hostName; },
   get home() { return homeCalls; },
   toasts,
   html: () => doc.html,
