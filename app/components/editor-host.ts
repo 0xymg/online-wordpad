@@ -85,7 +85,7 @@ export interface EditorEmbed {
   };
   /** Version history kept by the host (its own storage, its own panel): File → Version history
    *  calls `open` instead of opening the editor's dialog, whatever `features.versionHistory`
-   *  says. The host restores outside the editor and reopens the document itself. Absent: the
+   *  says, right after handing what it holds to `documents.update` (no 800 ms wait). The host restores outside the editor and reopens the document itself. Absent: the
    *  editor's dialog over `EditorHost.versions`, as `features.versionHistory` allows. */
   versions?: { open(): void };
   /** Turned-off features (default: everything on). */

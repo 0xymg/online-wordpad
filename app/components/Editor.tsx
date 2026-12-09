@@ -1711,6 +1711,13 @@ export default function Editor({
     if (v && !v.isDestroyed && id) persistDoc(id, v.state);
   }, [persistDoc]);
 
+  // A host's version history (embed.versions): what the editor holds goes to the host first,
+  // so its history and a restore start from the last keystroke, not the one 800 ms before.
+  const openHostVersions = useCallback(() => {
+    persistNow();
+    hostVersions?.open();
+  }, [persistNow, hostVersions]);
+
   const save = useCallback((state: EditorState) => {
     pendingSaveRef.current = { id: loadedIdRef.current, state };
     setSaveStatus("saving");
@@ -3600,7 +3607,7 @@ export default function Editor({
         onNewFromTemplate={createFromTemplate}
         onOpenFile={openFileDialog}
         onExport={exportActive}
-        onShowVersions={hostVersions ? hostVersions.open : openVersions}
+        onShowVersions={hostVersions ? openHostVersions : openVersions}
         onShowShortcuts={showShortcuts}
         onShowAbout={showAbout}
         onFind={openFind}
