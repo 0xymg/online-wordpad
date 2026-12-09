@@ -8,6 +8,8 @@
 //
 // Sizes are in pt to match the editor's font-size control.
 
+import { TURKISH_TEMPLATES } from "./templates-tr";
+
 export type DocTemplate = {
   id: string;
   name: string;
@@ -356,6 +358,9 @@ const ARABIC_TEMPLATES: Record<string, Pick<DocTemplate, "name" | "description" 
   },
 };
 
+const LOCALISED: Record<string, Record<string, Omit<DocTemplate, "id">>> = { ar: ARABIC_TEMPLATES, tr: TURKISH_TEMPLATES };
+
 export function getTemplates(locale: string): DocTemplate[] {
-  return locale === "ar" ? TEMPLATES.map((template) => ({ ...template, ...ARABIC_TEMPLATES[template.id] })) : TEMPLATES;
+  const own = LOCALISED[locale];
+  return own ? TEMPLATES.map((template) => ({ ...template, ...own[template.id] })) : TEMPLATES;
 }

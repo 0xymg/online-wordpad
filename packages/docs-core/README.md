@@ -94,7 +94,7 @@ const host: EditorHost = { /* … as above */, embed: {
   title: (name) => `${name} · Mornin`,       // optional; absent: document.title is left alone
   toast: (message, kind) => hostToast(message, kind), // optional; absent: the editor's own toaster
   name: hostNameStore,                       // optional; { subscribe, getSnapshot(): string }, stable
-  features: { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false, titleBar: false },
+  features: { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false, titleBar: false, saveStatus: false },
 } };
 
 <EditorShell key={id} host={host} documentId={id} />   // remount (key) to switch documents
@@ -120,6 +120,8 @@ const host: EditorHost = { /* … as above */, embed: {
   unless it is still an "Untitled" name) and is not sent back through `documents.rename`, and a
   pending editor rename is dropped. Renames made in the editor (auto-title, File → Rename) still go
   to `documents.rename`; the host echoes the stored name through `name`.
+- **Save state.** `features.saveStatus: false` drops "Saving…" / "Saved" / the failure note from the
+  status bar: the host, which knows when its storage has the document, shows it.
 - **Theme.** `isDark` follows `embed.theme`. The host puts `.dark` on `<html>` (or an ancestor of the
   editor and its portals); the editor never writes it, `wordpad-theme`, or a theme preference.
   `preferences.save` never carries `theme` or `locale`, and loaded values of either are ignored.
@@ -221,3 +223,11 @@ requests and the PDF `<base>` for an embedding host; without `embed`, wordpad.in
     literal colours.
   - `docs-theme.css` and its `.dark` block assume the `.dark` class for dark mode (see Styling).
 - Embed mode with `templates` or `import` on: their entries are shown but do nothing (see Embed mode).
+
+## Templates (`@edtr/docs-core/templates`)
+
+A second, light entry for a host's own "start a new document" gallery: `getTemplates(locale)` (English;
+Arabic and Turkish where `locale` is `ar` / `tr`), `TEMPLATES`, the `DocTemplate` type and `TEMPLATE_PAGE`
+(794 × 1123, A4 at 96 dpi). It loads no editor code (the build fails if it would). `templates.css` holds
+the thumbnail rules: put a template's `html` in an element with class `template-preview`, `TEMPLATE_PAGE`
+in size, and scale it down. The html is the new document's body as is.

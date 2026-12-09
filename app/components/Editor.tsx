@@ -1131,6 +1131,7 @@ export default function Editor({
   const canVersions = embed?.features?.versionHistory !== false;
   const canTemplates = embed?.features?.templates !== false;
   const showTitleBar = embed?.features?.titleBar !== false;
+  const showSaveStatus = embed?.features?.saveStatus !== false;
   const hostThemeStore = embed?.theme ?? NO_HOST_THEME;
   const hostTheme = useSyncExternalStore(hostThemeStore.subscribe, hostThemeStore.getSnapshot, hostThemeStore.getSnapshot);
   // Module-level switches, set while this editor is mounted (one editor per page, as editorHandlers).
@@ -4094,7 +4095,7 @@ export default function Editor({
             <button type="button" onClick={showSectionLayout} className="max-[520px]:hidden hover:text-foreground" title={sectionLabels(locale).title}>{sectionLabels(locale).sectionName(viewRef.current ? activeSection(viewRef.current.state) + 1 : 1)}</button>
             <span>{t.status.words}: <span className="font-medium text-foreground">{docInfo.words}</span></span>
             <span className="max-[520px]:hidden">{t.status.chars}: <span className="font-medium text-foreground">{docInfo.characters}</span></span>
-            {saveStatus !== "idle" && (
+            {showSaveStatus && saveStatus !== "idle" && (
               <>
                 <span
                   className={cn(

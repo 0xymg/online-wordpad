@@ -13,6 +13,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./templates": {
+      "types": "./dist/templates.d.ts",
+      "import": "./dist/templates.js"
+    },
+    "./templates.css": "./dist/templates.css",
     "./docs-core.css": "./dist/docs-core.css",
     "./docs-theme.css": "./dist/docs-theme.css",
     "./tailwind.css": "./dist/tailwind.css",

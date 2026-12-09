@@ -12,5 +12,5 @@
     "plugins": []
   },
   "include": [],
-  "files": ["src/index.ts", "../../lib/citeproc.d.ts"]
+  "files": ["src/index.ts", "src/templates.ts", "../../lib/citeproc.d.ts"]
 }
