@@ -120,6 +120,10 @@ const host: EditorHost = { /* … as above */, embed: {
   unless it is still an "Untitled" name) and is not sent back through `documents.rename`, and a
   pending editor rename is dropped. Renames made in the editor (auto-title, File → Rename) still go
   to `documents.rename`; the host echoes the stored name through `name`.
+- **Version history.** `versions.open`: File → Version history calls the host, which keeps the
+  versions, shows its own panel, restores outside the editor and reopens the document. For its
+  preview, `renderDocumentPreview(html)` gives the document as DOM built from the editor's schema
+  (no innerHTML, nothing the schema does not know; no pages).
 - **Save state.** `features.saveStatus: false` drops "Saving…" / "Saved" / the failure note from the
   status bar: the host, which knows when its storage has the document, shows it.
 - **Theme.** `isDark` follows `embed.theme`. The host puts `.dark` on `<html>` (or an ancestor of the

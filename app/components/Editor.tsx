@@ -1128,7 +1128,8 @@ export default function Editor({
   const embed = host.embed;
   const canImport = embed?.features?.import !== false;
   const canExport = embed?.features?.export !== false;
-  const canVersions = embed?.features?.versionHistory !== false;
+  const hostVersions = embed?.versions;
+  const canVersions = !!hostVersions || embed?.features?.versionHistory !== false;
   const canTemplates = embed?.features?.templates !== false;
   const showTitleBar = embed?.features?.titleBar !== false;
   const showSaveStatus = embed?.features?.saveStatus !== false;
@@ -1709,6 +1710,13 @@ export default function Editor({
     const id = loadedIdRef.current;
     if (v && !v.isDestroyed && id) persistDoc(id, v.state);
   }, [persistDoc]);
+
+  // A host's version history (embed.versions): what the editor holds goes to the host first,
+  // so its history and a restore start from the last keystroke, not the one 800 ms before.
+  const openHostVersions = useCallback(() => {
+    persistNow();
+    hostVersions?.open();
+  }, [persistNow, hostVersions]);
 
   const save = useCallback((state: EditorState) => {
     pendingSaveRef.current = { id: loadedIdRef.current, state };
@@ -3599,7 +3607,7 @@ export default function Editor({
         onNewFromTemplate={createFromTemplate}
         onOpenFile={openFileDialog}
         onExport={exportActive}
-        onShowVersions={openVersions}
+        onShowVersions={hostVersions ? openHostVersions : openVersions}
         onShowShortcuts={showShortcuts}
         onShowAbout={showAbout}
         onFind={openFind}

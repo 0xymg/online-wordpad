@@ -83,6 +83,11 @@ export interface EditorEmbed {
     slot: { subscribe(onChange: () => void): () => void; getSnapshot(): HTMLElement | null };
     trigger: ReactElement;
   };
+  /** Version history kept by the host (its own storage, its own panel): File → Version history
+   *  calls `open` instead of opening the editor's dialog, whatever `features.versionHistory`
+   *  says, right after handing what it holds to `documents.update` (no 800 ms wait). The host restores outside the editor and reopens the document itself. Absent: the
+   *  editor's dialog over `EditorHost.versions`, as `features.versionHistory` allows. */
+  versions?: { open(): void };
   /** Turned-off features (default: everything on). */
   features?: {
     /** .docx/.html/.md/.txt import: menu items, Cmd/Ctrl+O, dropped/pasted files that open as documents. */

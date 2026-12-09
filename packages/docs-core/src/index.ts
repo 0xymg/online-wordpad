@@ -25,6 +25,9 @@ export type {
   EditorTheme,
 } from "../../../app/components/editor-host";
 
+// A read-only rendering of a document's html through the editor's schema (a host's preview).
+export { renderDocumentPreview } from "../../../lib/document-preview";
+
 // The editor's language: the host provides an EditorI18n value through EditorI18nContext.
 export { EditorI18nContext, useT, useLocale, type EditorI18n } from "../../../app/components/I18nProvider";
 export {
