@@ -4,7 +4,7 @@
 // knowledge of server actions, auth or storage keys.
 //
 // Types only: no Next, server-action, auth or database imports belong here.
-import type { ComponentType } from "react";
+import type { ComponentType, ReactElement } from "react";
 import type { Locale } from "@/lib/i18n";
 // A host must be referentially stable for the editor's lifetime (a module
 // constant or a memoised object) — the editor keeps it in effects and callbacks.
@@ -73,6 +73,16 @@ export interface EditorEmbed {
    *  still go to `documents.rename`. Absent: the editor's title is its own. Same identity for the
    *  editor's lifetime. */
   name?: { subscribe(onChange: () => void): () => void; getSnapshot(): string };
+  /** The menus in the host's own bar: one menu button (`trigger`, the host's element: its icon,
+   *  label and style) whose menu holds File, Edit, View, Insert, Format, Table and Help as
+   *  submenus, rendered into the element `slot` gives (null: not shown yet). The editor then
+   *  shows no menu row, no Home button (the host has its own) and no title bar (the host shows the
+   *  name: see `name`, `features.titleBar`). Absent: the menu row as usual.
+   *  Same identity for the editor's lifetime. */
+  menu?: {
+    slot: { subscribe(onChange: () => void): () => void; getSnapshot(): HTMLElement | null };
+    trigger: ReactElement;
+  };
   /** Turned-off features (default: everything on). */
   features?: {
     /** .docx/.html/.md/.txt import: menu items, Cmd/Ctrl+O, dropped/pasted files that open as documents. */
