@@ -23,6 +23,7 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
   MenubarCheckboxItem,
+  MenubarSubOffset,
 } from "@/components/ui/menubar";
 import type { ComponentProps } from "react";
 import { EditorView } from "prosemirror-view";
@@ -166,6 +167,15 @@ const LINE_SPACINGS: Array<{ key: "single" | "num" | "double" | "reset"; num?: s
 
 const noSlot = () => () => {};
 const nullSlot = () => null;
+// A phone: no room beside the host's menu for a submenu, so each one opens over its parent, 24px in.
+const NARROW = "(max-width: 639px)";
+const subscribeNarrow = (onChange: () => void) => {
+  const m = window.matchMedia(NARROW);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+};
+const narrowNow = () => window.matchMedia(NARROW).matches;
+const STACKED_SUB_OFFSET = -184; // the host menu's 13rem (208px) less 24px
 
 /** One of the seven menus: its own menu in the menu row, or a submenu of the host's menu button. */
 function MenuGroup({ label, sub, triggerClass, triggerRef, contentProps, children }: {
@@ -180,7 +190,7 @@ function MenuGroup({ label, sub, triggerClass, triggerRef, contentProps, childre
     return (
       <MenubarSub>
         <MenubarSubTrigger>{label}</MenubarSubTrigger>
-        <MenubarSubContent className="max-h-[min(70dvh,560px)] overflow-y-auto">{children}</MenubarSubContent>
+        <MenubarSubContent className="max-h-[min(70dvh,560px)] max-w-[calc(100vw-2rem)] overflow-y-auto">{children}</MenubarSubContent>
       </MenubarSub>
     );
   }
@@ -336,6 +346,7 @@ function MenuBar({
   const insertTriggerRef = useRef<HTMLButtonElement>(null);
   const hosted = !!hostMenu;
   const slot = useSyncExternalStore(hostMenu?.slot.subscribe ?? noSlot, hostMenu?.slot.getSnapshot ?? nullSlot, nullSlot);
+  const narrow = useSyncExternalStore(hostMenu ? subscribeNarrow : noSlot, hostMenu ? narrowNow : serverPlatform, serverPlatform);
 
   const goHome = () => {
     if (user || embedded) onShowHome();
@@ -806,7 +817,7 @@ function MenuBar({
             <MenubarMenu>
               <MenubarTrigger asChild>{hostMenu!.trigger}</MenubarTrigger>
               <MenubarContent
-                className="min-w-[13rem]"
+                className="w-[13rem]"
                 onCloseAutoFocus={(event) => {
                   // back to the text after a command, as a click in the menu row would leave it;
                   // a dialog a command opened keeps its focus
@@ -817,7 +828,7 @@ function MenuBar({
                   if (active === null || active === document.body || (event.currentTarget instanceof HTMLElement && event.currentTarget.contains(active))) view.focus();
                 }}
               >
-                {menuGroups}
+                <MenubarSubOffset value={narrow ? STACKED_SUB_OFFSET : undefined}>{menuGroups}</MenubarSubOffset>
               </MenubarContent>
             </MenubarMenu>
           </Menubar>,
