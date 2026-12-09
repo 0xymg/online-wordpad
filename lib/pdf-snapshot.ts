@@ -137,6 +137,10 @@ async function snapshotFrame(host:HTMLElement,absoluteUrls=false){
  }
  try{await Promise.all(pending);await doc.fonts.ready;await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));return iframe;}catch(error){iframe.remove();throw error;}
 }
+/** An image that cannot be read (a broken or unreachable address) is drawn as nothing: html-to-image
+ *  would otherwise set its src to "" and wait for an event that never comes, and the export would
+ *  never finish. A transparent 1×1 PNG. */
+const BLANK_IMAGE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promise<Blob>{
  getDocumentModel(view.state.doc);
  const host=document.createElement('div');host.className='edtr-print-root';
@@ -166,7 +170,7 @@ export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promi
     if(/^\d+(\.\d+)?px$/.test(size)){sizes.add(size);element.setAttribute('data-edtr-pdf-font-size',size);}
    }
    const exactSizes=Array.from(sizes,size=>`[data-edtr-pdf-font-size="${size}"]{font-size:${size}!important}`).join('\n');
-   const canvas=await toCanvas(sheet,{width:width/0.75,height:height/0.75,pixelRatio:3,backgroundColor:'#fff',fontEmbedCSS:css+'\n'+exactSizes,skipAutoScale:true});
+   const canvas=await toCanvas(sheet,{width:width/0.75,height:height/0.75,pixelRatio:3,backgroundColor:'#fff',fontEmbedCSS:css+'\n'+exactSizes,skipAutoScale:true,imagePlaceholder:BLANK_IMAGE,onImageErrorHandler:()=>undefined});
    const image=await pdf.embedPng(canvas.toDataURL('image/png'));page.drawImage(image,{x:0,y:0,width,height});canvas.width=0;canvas.height=0;
    await hiddenText(page,sheet,fonts,opts.pdfFontUrl);
   }
