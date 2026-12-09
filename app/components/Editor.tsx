@@ -1128,7 +1128,8 @@ export default function Editor({
   const embed = host.embed;
   const canImport = embed?.features?.import !== false;
   const canExport = embed?.features?.export !== false;
-  const canVersions = embed?.features?.versionHistory !== false;
+  const hostVersions = embed?.versions;
+  const canVersions = !!hostVersions || embed?.features?.versionHistory !== false;
   const canTemplates = embed?.features?.templates !== false;
   const showTitleBar = embed?.features?.titleBar !== false;
   const showSaveStatus = embed?.features?.saveStatus !== false;
@@ -3599,7 +3600,7 @@ export default function Editor({
         onNewFromTemplate={createFromTemplate}
         onOpenFile={openFileDialog}
         onExport={exportActive}
-        onShowVersions={openVersions}
+        onShowVersions={hostVersions ? hostVersions.open : openVersions}
         onShowShortcuts={showShortcuts}
         onShowAbout={showAbout}
         onFind={openFind}
