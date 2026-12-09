@@ -145,7 +145,7 @@ const stubCss = {
 
 const js = await esbuild.build({
   absWorkingDir: root,
-  entryPoints: { index: path.join(pkgDir, "src/index.ts") },
+  entryPoints: { index: path.join(pkgDir, "src/index.ts"), templates: path.join(pkgDir, "src/templates.ts") },
   outdir: dist,
   entryNames: "[name]",
   chunkNames: "chunks/[name]-[hash]",
@@ -217,6 +217,27 @@ if (unlisted.length || unused.length) {
   }
 }
 
+// templates.js is the light entry: what it loads (statically or not) may only be the template data.
+{
+  const outputs = js.metafile.outputs
+  const key = (f) => path.relative(root, path.resolve(root, f)).split(path.sep).join("/")
+  const byKey = new Map(Object.entries(outputs).map(([k, v]) => [key(k), v]))
+  const seen = new Set()
+  const queue = [key(path.join(dist, "templates.js"))]
+  while (queue.length) {
+    const out = queue.shift()
+    if (seen.has(out)) continue
+    seen.add(out)
+    for (const imp of byKey.get(out)?.imports ?? []) if (!imp.external) queue.push(key(imp.path))
+    for (const imp of byKey.get(out)?.imports ?? []) if (imp.external) fail(`templates.js imports ${imp.path}; it must stay free of the editor and its dependencies`)
+  }
+  const allowed = (input) => /^lib\/templates(-[a-z]+)?\.ts$/.test(input) || input === "packages/docs-core/src/templates.ts" || input.startsWith("<")
+  for (const out of seen) {
+    const extra = Object.keys(byKey.get(out).inputs).map(key).filter((i) => !allowed(i))
+    if (extra.length) fail(`${out} (loaded by templates.js) contains ${extra.slice(0, 5).join(", ")}; the templates entry must stay light`)
+  }
+}
+
 // ── CSS ─────────────────────────────────────────────────────────────────────────────────────────────
 // editor.css's @reference line exists for Next's Tailwind pass only; the library stylesheet is plain CSS.
 const dropReference = {
@@ -243,6 +264,15 @@ await esbuild.build({
   logLevel: "warning",
   plugins: [dropReference],
 })
+
+// templates.css: the thumbnail rules of editor.css (between its template-preview markers), as written.
+{
+  const css = fs.readFileSync(path.join(root, "app/components/editor.css"), "utf8")
+  const m = css.match(/\/\* template-preview:start \*\/\n([\s\S]*?)\/\* template-preview:end \*\//)
+  if (!m || !m[1].includes(".template-preview {")) fail("app/components/editor.css lost its template-preview:start/end markers")
+  if (/var\(--/.test(m[1])) fail("the template-preview rules read a CSS variable; templates.css ships without the theme")
+  fs.writeFileSync(path.join(dist, "templates.css"), m[1])
+}
 
 // The default theme and the Tailwind preset ship as written (a host may read the theme to write its own
 // mapping). Every variable the stylesheets read must have a light value on :root: the PDF and print
@@ -337,6 +367,7 @@ for (const file of fs.readdirSync(path.join(root, "public/pdf-fonts")).sort()) {
     if (out !== text) fs.writeFileSync(file, out)
   }
   fs.writeFileSync(path.join(dist, "index.d.ts"), `export * from "./types/packages/docs-core/src/index";\n`)
+  fs.writeFileSync(path.join(dist, "templates.d.ts"), `export * from "./types/packages/docs-core/src/templates";\n`)
   // A consumer without the repo's paths must be able to read them.
   const check = path.join(root, "node_modules/.cache/docs-core/types-check")
   fs.rmSync(check, { recursive: true, force: true })
@@ -346,6 +377,8 @@ for (const file of fs.readdirSync(path.join(root, "public/pdf-fonts")).sort()) {
     `import type { EditorHost, EditorLocaleSource, EditorI18n, Dictionary, Locale } from ${JSON.stringify(path.join(dist, "index"))};`,
     `declare const host: EditorHost; declare const source: EditorLocaleSource;`,
     `const i18n: EditorI18n = { fixed: null, source }; const l: Locale = DEFAULT_LOCALE;`,
+    `import { getTemplates, TEMPLATE_PAGE, type DocTemplate } from ${JSON.stringify(path.join(dist, "templates"))};`,
+    `const tpl: DocTemplate[] = getTemplates("tr"); void tpl; void TEMPLATE_PAGE.width;`,
     `export function App() { const t: Dictionary = useT(); void t; void useLocale; void isLocale(l); void loadDictionary; void LOCALES; void LOCALE_NAMES; void LOCALE_TAGS;`,
     `  return <EditorI18nContext.Provider value={i18n}><TooltipProvider delayDuration={400}><Direction.Provider dir="rtl"><Editor host={host} /><EditorShell host={host} initialHome /></Direction.Provider></TooltipProvider></EditorI18nContext.Provider>; }`,
   ].join("\n"))

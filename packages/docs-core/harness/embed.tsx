@@ -130,6 +130,7 @@ const host: EditorHost = {
     features: {
       ...(featuresOn ? {} : { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false }),
       ...(params.get("hostTitle") ? { titleBar: false } : {}),
+      ...(params.get("hostStatus") ? { saveStatus: false } : {}),
     },
   },
 };

@@ -741,7 +741,10 @@
 .version-preview blockquote { border-left: 3px solid #d1d5db; margin: 4px 0; padding-left: 8px; color: #4b5563; }
 
 /* Template thumbnails: an A4 page rendered at full size, then scaled down by
-   the component. Mirrors the editor page so previews match the real result. */
+   the component. Mirrors the editor page so previews match the real result.
+   The library ships these rules as templates.css (scripts/build-docs-core.mjs):
+   keep them between the markers and free of CSS variables. */
+/* template-preview:start */
 .template-preview {
   background: #ffffff;
   color: #000000;
@@ -778,6 +781,7 @@
   padding-inline-start: 12px;
   color: #4b5563;
 }
+/* template-preview:end */
 
 /* Page breaks inside tables must remain valid table rows. */
 .pm-page-spacer.pm-pagination-row { display: table-row; }

@@ -90,6 +90,8 @@ export interface EditorEmbed {
     /** The title bar (the document name field above the menus). Off: the host shows the name
      *  (see `name`); File → Rename asks for the new name in a dialog. */
     titleBar?: boolean;
+    /** The status bar's save state ("Saving…", "Saved", a failure). Off: the host shows it. */
+    saveStatus?: boolean;
   };
 }
 
