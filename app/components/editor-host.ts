@@ -102,6 +102,9 @@ export interface EditorEmbed {
     googleFonts?: boolean;
     /** Emoji picker images from a CDN. Off: native emoji only, no network request. */
     emojiImages?: boolean;
+    /** Images that load from another site in pasted or dropped content. Off: they are left out
+     *  of the paste (text and the document's own images stay), so nothing fetches them. */
+    remoteImages?: boolean;
     /** The title bar (the document name field above the menus). Off: the host shows the name
      *  (see `name`); File → Rename asks for the new name in a dialog. */
     titleBar?: boolean;

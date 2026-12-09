@@ -2,6 +2,7 @@
 // First, so the editor's base styles precede its feature stylesheets, as when they lived in globals.css.
 import "./editor.css";
 import { escapeHtmlText, exportBaseName } from "@/lib/export-name";
+import { dropRemoteImagesFromSlice } from "@/lib/remote-images";
 import { typingCaretPlugin } from "@/lib/typing-caret";
 import { nativeKerningPlugin } from "@/lib/native-kerning";
 
@@ -1129,6 +1130,7 @@ export default function Editor({
   const embed = host.embed;
   const canImport = embed?.features?.import !== false;
   const canExport = embed?.features?.export !== false;
+  const keepRemoteImages = embed?.features?.remoteImages !== false;
   const hostVersions = embed?.versions;
   const canVersions = !!hostVersions || embed?.features?.versionHistory !== false;
   const canTemplates = embed?.features?.templates !== false;
@@ -2643,6 +2645,9 @@ export default function Editor({
           openSlashMenu(viewRef.current, from);
         }, 0);
         return false;
+      },
+      transformPasted(slice) {
+        return keepRemoteImages ? slice : dropRemoteImagesFromSlice(slice);
       },
       handlePaste(v, event) {
         const e = event as ClipboardEvent;
