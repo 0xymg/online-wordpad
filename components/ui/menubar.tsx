@@ -250,7 +250,10 @@ function MenubarSubContent({
   ...props
 }: React.ComponentProps<typeof MenubarPrimitive.SubContent>) {
   const contextOffset = React.useContext(SubOffsetContext)
+  // In a portal, as the top-level menus are: inside its parent menu (overflow: hidden, and a
+  // scrolling submenu) the part of it beside the parent would be clipped away.
   return (
+    <MenubarPortal>
     <MenubarPrimitive.SubContent
       data-slot="menubar-sub-content"
       sideOffset={sideOffset ?? contextOffset}
@@ -260,6 +263,7 @@ function MenubarSubContent({
       )}
       {...props}
     />
+    </MenubarPortal>
   )
 }
 
