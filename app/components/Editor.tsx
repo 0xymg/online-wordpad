@@ -3720,6 +3720,7 @@ export default function Editor({
           onImageAdd={handleImageAdd}
           tick={tick}
           compact={chromeCollapsed}
+          singleRow={embed?.features?.compactToolbar === true}
           nativeEmoji={embed?.features?.emojiImages === false}
         />
       )}

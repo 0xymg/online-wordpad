@@ -106,6 +106,10 @@ export interface EditorEmbed {
      *  `vectorPdf`, a document the vector renderer cannot draw gets no file and a message pointing
      *  to Print (Save as PDF); without `vectorPdf`, Export offers no PDF. Default on. */
     rasterPdf?: boolean;
+    /** The toolbar as one row of small controls (28 px), full width and left-aligned, with no
+     *  group labels: the density of a host whose other editors use a one-row ribbon. Off (the
+     *  default): the two-row, labelled toolbar, centred on the page. */
+    compactToolbar?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */

@@ -7,7 +7,7 @@ import { effectiveParagraph } from "@/lib/paragraph-format";
 import { uiText } from "@/lib/i18n/ui";
 import { resolvedAlignment } from "@/lib/text-direction";
 
-import { memo, useCallback, useState, useEffect, lazy, Suspense } from "react";
+import { createContext, memo, useCallback, useContext, useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { EditorView } from "prosemirror-view";
 import { EditorState, Transaction, TextSelection, NodeSelection } from "prosemirror-state";
 import { toggleMark, setBlockType, wrapIn } from "prosemirror-commands";
@@ -123,6 +123,12 @@ function TBtn({ onClick, active, disabled, tip, children }: {
   );
 }
 
+/* ── One row (features.compactToolbar) ─────────────────────────────────────
+   Read by Group and Sep only: the groups lay their rows side by side instead of
+   stacking them, without labels. Off, every element below renders exactly as
+   before. */
+const SingleRow = createContext(false);
+
 /* ── Row: a horizontal line of buttons inside a group ───────────────────── */
 function Row({ children, between }: { children: React.ReactNode; between?: boolean }) {
   return <div className={`flex items-center gap-0.5${between ? " justify-between" : ""}`}>{children}</div>;
@@ -130,6 +136,10 @@ function Row({ children, between }: { children: React.ReactNode; between?: boole
 
 /* ── Group: stacks rows vertically, label pinned to bottom ──────────────── */
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  // One row: the group's rows side by side; its name goes to assistive tech
+  // (every control keeps its own tooltip).
+  // A group too wide for the bar on its own lets its rows wrap too.
+  if (useContext(SingleRow)) return <div role="group" aria-label={label} data-edtr-group className="flex flex-wrap items-center gap-0.5 min-w-0 max-w-full">{children}</div>;
   return (
     <div className="flex flex-col justify-between shrink-0 self-stretch">
       <div className="flex flex-col gap-0.5">{children}</div>
@@ -142,6 +152,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 
 /* ── Vertical separator between groups ──────────────────────────────────── */
 function Sep() {
+  if (useContext(SingleRow)) return <div aria-hidden="true" data-edtr-sep className="mx-1 h-5 w-px bg-border shrink-0" />;
   return <div className="mx-1.5 self-stretch w-px bg-border shrink-0" />;
 }
 
@@ -274,6 +285,9 @@ interface ToolbarProps {
   tick: number;
   /** Scrolled down: shrink the bar slightly to give the page more room. */
   compact?: boolean;
+  /** One row of small controls, full width, no group labels (features.compactToolbar). It is
+   *  already as small as `compact` makes the bar, so scrolling changes nothing. */
+  singleRow?: boolean;
   /** The emoji picker draws the system's emoji instead of loading images from a CDN. */
   nativeEmoji?: boolean;
 }
@@ -283,8 +297,9 @@ interface ToolbarProps {
 // must track every transaction), but unrelated Editor state (dialogs, toasts,
 // save status, word count) no longer reaches it.
 function Toolbar({
-  viewRef, schema, onInsertTable, onPageBreakAdd, onLinkAdd, onImageAdd, tick, compact, nativeEmoji,
+  viewRef, schema, onInsertTable, onPageBreakAdd, onLinkAdd, onImageAdd, tick, compact: scrolled, nativeEmoji, singleRow,
 }: ToolbarProps) {
+  const compact = scrolled || singleRow;
   const t = useT();
   const blockLabel = (value: string) =>
     value === "paragraph" ? t.toolbar.normal
@@ -389,23 +404,27 @@ function Toolbar({
   // and set the row height no matter how far the buttons shrank.
   const SEL = "h-(--tb-ctl)! text-xs border border-input rounded px-1.5 bg-background hover:bg-accent focus:outline-none focus:ring-1 focus:ring-ring shrink-0 cursor-pointer transition-[height] duration-300 ease-in-out motion-reduce:transition-none";
 
-  return (
-    <div className="border-b border-border bg-card select-none overflow-x-auto">
-    {/* Scrolled down the bar thins out: shorter controls, smaller icons. Control
-        boxes size off --tb-ctl (one variable beats threading a prop through
-        every group); icon sizes are passed explicitly, because a CSS rule broad
-        enough to reach them also reaches the select triggers' carets, which
-        must keep their own size. */}
-    <div
-      // The bar's own vertical padding is fixed — only the controls inside it
-      // change size, so the bar never shifts on its own.
-      className="max-w-[850px] mx-auto px-3 pt-1.5 pb-1 flex items-stretch justify-center gap-0"
-      style={{
-        "--tb-ctl": compact ? "1.75rem" : "2.5rem",
-        // The strip between the last button row and the group labels.
-        "--tb-label-pt": compact ? "0.125rem" : "0.25rem",
-      } as React.CSSProperties}
-    >
+  // Wrapped, a separator left at the end or start of a row is hidden (visibility, not display:
+  // its width stays, so hiding it cannot change where the rows break).
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const mark = () => {
+      for (const sep of row.querySelectorAll<HTMLElement>("[data-edtr-sep]")) {
+        const before = sep.previousElementSibling as HTMLElement | null, after = sep.nextElementSibling as HTMLElement | null;
+        const inline = !!before && !!after && before.offsetTop + before.offsetHeight > after.offsetTop && sep.offsetTop >= before.offsetTop && sep.offsetTop < before.offsetTop + before.offsetHeight;
+        sep.style.visibility = inline ? "" : "hidden";
+      }
+    };
+    mark();
+    const observer = new ResizeObserver(mark);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [singleRow]);
+
+  const groups = (
+    <>
 
       {/* ── History ── */}
       <HistoryGroup onUndo={onUndo} onRedo={onRedo} t={t} sz={sz} />
@@ -536,6 +555,44 @@ function Toolbar({
         nativeEmoji={nativeEmoji}
       />
 
+    </>
+  );
+
+  // One row: Mornin Sheets' ribbon density (28 px controls in a bordered strip, full width,
+  // left-aligned); md radii on every control. A narrow bar wraps whole groups onto more rows.
+  if (singleRow) return (
+    <div className="bg-background px-2 pt-1 pb-1.5 select-none">
+      <SingleRow.Provider value>
+        <div
+          ref={rowRef}
+          data-edtr-toolbar="row"
+          className="flex min-h-10 flex-wrap items-center gap-y-1 overflow-x-auto rounded-lg border px-1.5 py-1.5 [&_button]:rounded-md [&_[data-slot=select-trigger]]:rounded-md"
+          style={{ "--tb-ctl": "1.75rem" } as React.CSSProperties}
+        >
+          {groups}
+        </div>
+      </SingleRow.Provider>
+    </div>
+  );
+
+  return (
+    <div className="border-b border-border bg-card select-none overflow-x-auto">
+    {/* Scrolled down the bar thins out: shorter controls, smaller icons. Control
+        boxes size off --tb-ctl (one variable beats threading a prop through
+        every group); icon sizes are passed explicitly, because a CSS rule broad
+        enough to reach them also reaches the select triggers' carets, which
+        must keep their own size. */}
+    <div
+      // The bar's own vertical padding is fixed — only the controls inside it
+      // change size, so the bar never shifts on its own.
+      className="max-w-[850px] mx-auto px-3 pt-1.5 pb-1 flex items-stretch justify-center gap-0"
+      style={{
+        "--tb-ctl": compact ? "1.75rem" : "2.5rem",
+        // The strip between the last button row and the group labels.
+        "--tb-label-pt": compact ? "0.125rem" : "0.25rem",
+      } as React.CSSProperties}
+    >
+      {groups}
     </div>
     </div>
   );
