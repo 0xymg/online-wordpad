@@ -9,7 +9,7 @@ const LATIN=`<h1>Vector heading</h1><p>Normal <b>bold</b> <i>italic</i> <u>under
 <table><tr><th>Head A</th><th>Head B</th></tr><tr><td>cell one</td><td>cell two</td></tr></table><p><img src="${PNG}" width="64" height="64"> picture line</p>
 ${Array.from({length:40},(_,i)=>`<p>Paragraph ${i+1} carries enough words to wrap across the measure of a page, so that the export spans several pages of ordinary text.</p>`).join('')}`;
 const SYMBOLS='<p>Fiyat 120 ₺ ✓ tamam <b>Toplam 50 ₺</b> ✓︎</p>';
-const EMOJI='<p>party 🎉 heart ❤️ thumb 👍🏽 family 👨‍👩‍👧 key 1️⃣ flag 🇹🇷 ball ⚽ end</p>';
+const EMOJI='<p>party 🎉 heart ❤️ thumb 👍🏽 family 👨‍👩‍👧 key 1️⃣ flag 🇹🇷 ball ⚽ end</p><p>🎉</p><p><span style="color:#c00000">✓</span></p>';
 const CASES={latin:LATIN,symbols:SYMBOLS,emoji:EMOJI,arabic:'<p>Arabic مرحبا بالعالم text</p>',missing:'<p>Glyphs the fonts lack: \u4e2d\u6587</p>'};
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'edtr-pdf-vector-')),base=process.env.BASE_URL||'http://localhost:3107';
@@ -45,9 +45,9 @@ const CASES={latin:LATIN,symbols:SYMBOLS,emoji:EMOJI,arabic:'<p>Arabic مرحب�
   assert.equal(sym.length,1);assert.equal(sym[0].pageImage,false,'symbols: a page image');
   for(const sign of ['₺','✓','120','Toplam'])assert.ok(sym[0].glyphs.includes(sign),`symbols: ${sign} not in the text: ${sym[0].glyphs}`);
   const emo=read((await exportCase('emoji','vector')).file);
-  assert.equal(emo[0].pageImage,false,'emoji: a page image');assert.equal(emo[0].images,7,`emoji pictures: ${emo[0].images}`);
+  assert.equal(emo[0].pageImage,false,'emoji: a page image');assert.equal(emo[0].images,8,`emoji pictures: ${emo[0].images}`);
   for(const word of ['party','heart','end'])assert.ok(emo[0].words.includes(word),`emoji: ${word} missing`);
   for(const name of ['arabic','missing']){const pages=read((await exportCase(name,'vector')).file);assert.ok(pages.length&&pages.every(p=>p.pageImage),`${name} falls back to page images`)}
-  console.log(`PASS vector PDF: ${v.length} pages, words and links as the page-image export, no page images (vector ${vector.ms} ms, page images ${raster.ms} ms); ₺ and ✓ drawn as text, seven emoji as pictures; Arabic and missing-glyph documents fall back. Artifacts: ${dir}`);
+  console.log(`PASS vector PDF: ${v.length} pages, words and links as the page-image export, no page images (vector ${vector.ms} ms, page images ${raster.ms} ms); ₺ and ✓ drawn as text, eight emoji as pictures (one alone on its line); Arabic and missing-glyph documents fall back. Artifacts: ${dir}`);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

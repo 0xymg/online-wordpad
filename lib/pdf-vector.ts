@@ -19,8 +19,9 @@ type Box = { rect: Rect; color: Color };
 type Deco = { line: "underline" | "line-through" | "overline"; color: Color; thickness?: number; offset?: number };
 /** `symbol`: a sign the line's font lacks, drawn from the bundled symbol font (squeezed to the
  *  browser's box when wider); `emoji`: a colour emoji, drawn as a picture of its ink (CSS px
- *  around its origin on the line's baseline). */
-type Glyph = { text: string; r: DOMRect; symbol?: { font: PDFFont; scale: number }; emoji?: { image: PDFImage; ink: { left: number; right: number; ascent: number; descent: number } } };
+ *  around its origin on the line's baseline); `below`: how far such a glyph's box reaches below
+ *  the baseline, for a line that has no glyph of its own font to take the baseline from. */
+type Glyph = { text: string; r: DOMRect; below?: number; symbol?: { font: PDFFont; scale: number }; emoji?: { image: PDFImage; ink: { left: number; right: number; ascent: number; descent: number } } };
 type Line = { font: PDFFont; size: number; color: Color; glyphs: Glyph[]; descent: number; decos: Deco[]; ligatures: boolean };
 type Paint = { boxes: Box[]; images: { rect: Rect; image: PDFImage }[]; lines: Line[] };
 
@@ -361,6 +362,24 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
     if (!drawn) miss("emoji");
     return drawn;
   };
+  // How far a sign's or an emoji's box reaches below the baseline, measured off the page: the text
+  // and an empty inline-block (whose bottom is the baseline) in the same font.
+  const belows = new Map<string, number>();
+  const belowOf = (css: CSSStyleDeclaration, text: string) => {
+    const key = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}|${text}`;
+    let below = belows.get(key);
+    if (below === undefined) {
+      const host = doc.createElement("div"), span = doc.createElement("span"), mark = doc.createElement("span");
+      host.style.cssText = "position:absolute;left:-100000px;top:0;white-space:pre;line-height:normal";
+      span.style.cssText = `font-style:${css.fontStyle};font-weight:${css.fontWeight};font-size:${css.fontSize};font-family:${css.fontFamily};font-kerning:${css.fontKerning}`;
+      mark.style.cssText = "display:inline-block;width:0;height:0";
+      span.append(text, mark); host.append(span); doc.body.append(host);
+      const measured = doc.createRange(); measured.selectNodeContents(span.firstChild!);
+      below = measured.getBoundingClientRect().bottom - mark.getBoundingClientRect().bottom;
+      host.remove(); belows.set(key, below);
+    }
+    return below;
+  };
   const decorations = new Map<Element, Deco[]>();
   const decosOf = (el: Element): Deco[] => {
     let list = decorations.get(el);
@@ -395,6 +414,8 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
     texts.push(node);
   }
   const fontWords = new Map<PDFFont, { bad: number; family: string }>();
+  const charsets = new Map<PDFFont, Set<number>>();
+  const charsetOf = (font: PDFFont) => { let set = charsets.get(font); if (!set) { set = new Set(font.getCharacterSet()); charsets.set(font, set); } return set; };
   for (const node of texts) {
     const value = node.textContent || "", parent = node.parentElement;
     if (!parent || !styles.has(parent) || !value || parent.closest("style,script")) continue;
@@ -405,7 +426,7 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
     if (color.a === 0) continue;
     if (color.a < 1) miss("translucent text");
     if (RTL.test(value)) { miss("right-to-left"); continue; }
-    const font = await fontFor(fontFile(css, value)), charset = new Set(font.getCharacterSet());
+    const font = await fontFor(fontFile(css, value)), charset = charsetOf(font);
     const words = fontWords.get(font) ?? { bad: 0, family: css.fontFamily.split(",")[0].replace(/["']/g, "").trim() };
     fontWords.set(font, words);
     const descent = descentOf(css, value, size), decos = decosOf(parent), ligatures = css.fontVariantLigatures !== "none" && (css.letterSpacing === "normal" || !parseFloat(css.letterSpacing));
@@ -441,7 +462,7 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
       } else if (!blank && [...part.segment].some(ch => !charset.has(ch.codePointAt(0)!) && !INVISIBLE.test(ch) && !VARIATION.test(ch))) {
         const sign = part.segment.replace(VARIATIONS, "");
         const symbolFont = SYMBOL.test(sign) ? await fontFor(SYMBOL_FONT(bold)) : undefined;
-        if (symbolFont && new Set(symbolFont.getCharacterSet()).has(sign.codePointAt(0)!)) {
+        if (symbolFont && charsetOf(symbolFont).has(sign.codePointAt(0)!)) {
           const advance = symbolFont.widthOfTextAtSize(sign, size), room = r.width * .75;
           foreign = { symbol: { font: symbolFont, scale: advance > room + .5 && advance > 0 ? room / advance : 1 } };
         } else miss(`missing glyph (${css.fontFamily.split(",")[0].replace(/["']/g, "").trim()})`);
@@ -451,7 +472,7 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
       if (foreign) {
         // A word's width is checked around it: "120" in "120₺" still is.
         if (word.length) { checkWord(word); word = []; }
-        glyphs.push({ text: foreign.symbol ? part.segment.replace(VARIATIONS, "") : part.segment, r, ...foreign });
+        glyphs.push({ text: foreign.symbol ? part.segment.replace(VARIATIONS, "") : part.segment, r, below: belowOf(css, part.segment), ...foreign });
         continue;
       }
       if (blank) { if (word.length) { checkWord(word); word = []; } } else word.push({ text: part.segment, r });
@@ -501,7 +522,7 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
       // than the browser's box); emoji are pictures over their ink.
       // The baseline from a glyph of the line's own font: an emoji's or a sign's box comes from
       // another font, taller or lower.
-      const ref = glyphs.find(g => !g.emoji && !g.symbol) ?? glyphs[0], baseline = Y(ref.r.bottom) + descent;
+      const ref = glyphs.find(g => !g.emoji && !g.symbol), baseline = ref ? Y(ref.r.bottom) + descent : Y(glyphs[0].r.bottom - (glyphs[0].below ?? 0));
       const textRun = (run: Glyph[], runFont: PDFFont, scale: number) => {
         let runKey = fontKeys.get(runFont);
         if (!runKey) { runKey = out.node.newFontDictionary(runFont.name, runFont.ref); fontKeys.set(runFont, runKey); }
@@ -537,7 +558,7 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
       // CSS px; an underline starts max(1, ceil(thickness / 2)) px below the baseline; a line-through
       // is centred a third of the ascent above it; an overline sits on the ascent.
       const fk = (font as unknown as { embedder: { font: { unitsPerEm: number; ascent: number } } }).embedder.font;
-      const px = size / .75, ascent = fk.ascent / fk.unitsPerEm * px, baseline = (glyphs.find(g => !g.emoji && !g.symbol) ?? glyphs[0]).r.bottom - descent / .75;
+      const px = size / .75, ascent = fk.ascent / fk.unitsPerEm * px, ref = glyphs.find(g => !g.emoji && !g.symbol), baseline = ref ? ref.r.bottom - descent / .75 : glyphs[0].r.bottom - (glyphs[0].below ?? 0);
       let last = glyphs.length - 1;
       while (last > 0 && INVISIBLE.test(glyphs[last].text)) last--;
       const x1 = X(glyphs[0].r.left), x2 = X(glyphs[last].r.right);
