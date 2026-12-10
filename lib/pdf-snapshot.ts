@@ -3,7 +3,7 @@
  * text layer preserves search/copy without changing the rendered geometry.
  */
 import { PDFDocument,type PDFFont,type PDFPage,PDFName,PDFString,PDFHexString,PDFNumber,PDFOperator,PDFOperatorNames,endMarkedContent,beginText,endText,setFontAndSize,setTextMatrix,setTextRenderingMode,TextRenderingMode,pushGraphicsState,popGraphicsState } from "pdf-lib";
-import fontkit from "@pdf-lib/fontkit";
+import { pdfFontkit as fontkit } from "./pdf-fontkit";
 import { toCanvas,getFontEmbedCSS } from "html-to-image";
 import type { EditorView } from "prosemirror-view";
 import type { Node as PMNode } from "prosemirror-model";
