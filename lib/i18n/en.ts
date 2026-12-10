@@ -560,6 +560,7 @@ export const en = {
     deletedCount: (n: number) => `Deleted ${n} document${n === 1 ? "" : "s"}`,
     exportFailed: "Could not export this document. Please try again.",
     printFailed: "Could not prepare the document for printing. Please try again.",
+    pdfNeedsPrint: "This document can’t be made into a PDF here. Use Print and choose Save as PDF.",
     downloadFailed: "Could not build the archive — try again, or export the documents one by one.",
     linkCopied: "Link copied — it opens this document directly.",
     linkCopyFailed: "Could not copy the link. Your browser blocked clipboard access.",

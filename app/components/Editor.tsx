@@ -1130,7 +1130,8 @@ export default function Editor({
   const embed = host.embed;
   const canImport = embed?.features?.import !== false;
   const canExport = embed?.features?.export !== false;
-  const canExportPdf = embed?.features?.exportPdf !== false;
+  const vectorPdf = !!embed?.features?.vectorPdf, rasterPdf = embed?.features?.rasterPdf !== false;
+  const canExportPdf = embed?.features?.exportPdf !== false && (rasterPdf || vectorPdf);
   const keepRemoteImages = embed?.features?.remoteImages !== false;
   const hostVersions = embed?.versions;
   const canVersions = !!hostVersions || embed?.features?.versionHistory !== false;
@@ -1143,7 +1144,7 @@ export default function Editor({
   useEffect(() => {
     if (!embed) return;
     setGoogleFontsEnabled(embed.features?.googleFonts !== false);
-    if (embed.toast) setToastSink((message, kind) => embed.toast?.(message, kind));
+    if (embed.toast) setToastSink((message, kind, action) => embed.toast?.(message, kind, action));
     return () => { setGoogleFontsEnabled(true); setToastSink(null); };
   }, [embed]);
   // Text boxes are ProseMirror node views, created outside React: they follow
@@ -2369,7 +2370,7 @@ export default function Editor({
         // Real client-side PDF export — loaded on demand like the other exporters.
         const { docToScreenPdfBlob } = await import("@/lib/pdf-snapshot");
         const assets = host.assets;
-        downloadBlob(await docToScreenPdfBlob(doc, {
+        const made = await docToScreenPdfBlob(doc, {
           title: file.name || "Document",
           orientation: pageOrientation,
           marginCm: pageMarginCm,
@@ -2379,10 +2380,20 @@ export default function Editor({
           pdfFontUrl: assets && ((name: string) => assets.pdfFontUrl(name)),
           absoluteUrls: !!host.embed,
           // Standalone, the vector renderer is opt-in from devtools (localStorage) until it is the default.
-          renderer: host.embed?.features?.vectorPdf || (!host.embed && localStorage.getItem("edtr:pdf-renderer") === "vector") ? "vector" : "raster",
+          renderer: vectorPdf || (!host.embed && localStorage.getItem("edtr:pdf-renderer") === "vector") ? "vector" : "raster",
+          // Without page images, a document the vector renderer cannot draw is printed instead (below).
+          fallback: rasterPdf ? "raster" : "print",
           // With the devtools opt-in, say in the console why a document was made as page images.
           onRenderer: (renderer, misses) => { if (misses.length && !host.embed) console.info(`[pdf] ${renderer}: ${misses.join("; ")}`); },
-        },activeSnapshot && v && !v.isDestroyed && v.state.doc === activeSnapshot ? v : undefined), `${safe}.pdf`);
+        },activeSnapshot && v && !v.isDestroyed && v.state.doc === activeSnapshot ? v : undefined).catch((error: unknown) => {
+          if (!(error && typeof error === "object" && "code" in error && error.code === "pdf-print-only")) throw error;
+          // Print lays out the open document: offer it only while that is the one asked for.
+          const open = file.id === activeIdRef.current;
+          toast(tRef.current.toast.pdfNeedsPrint, { duration: 10000, action: open ? { label: tRef.current.file.print, onClick: () => handlePrint() } : undefined });
+          return null;
+        });
+        if (!made) return;
+        downloadBlob(made, `${safe}.pdf`);
       } else if (fmt === "md") {
         downloadBlob(new Blob([docToMarkdown(doc)], { type: "text/markdown" }), `${safe}.md`);
       } else {
@@ -2390,7 +2401,7 @@ export default function Editor({
       }
     }
     toast.success(t.toast.downloaded(`${safe}.${fmt}`));
-  }, [host, pageOrientation, pageMarginCm, printHeaderFooter, pageNumbers, pageNumberFormat]);
+  }, [host, pageOrientation, pageMarginCm, printHeaderFooter, pageNumbers, pageNumberFormat, vectorPdf, rasterPdf, handlePrint]);
 
   // Export the document currently open in the editor (used by the File menu).
   const pdfExportBusy = useRef(false);

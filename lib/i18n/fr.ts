@@ -491,6 +491,7 @@ export const fr: Dictionary = {
     deletedCount: (n: number) => `${n} document${n === 1 ? "" : "s"} supprimé${n === 1 ? "" : "s"}`,
     exportFailed: "Impossible d’exporter ce document. Réessayez.",
     printFailed: "Impossible de préparer le document pour l’impression. Réessayez.",
+    pdfNeedsPrint: "Ce document ne peut pas être converti en PDF ici. Utilisez Imprimer et choisissez Enregistrer au format PDF.",
     downloadFailed: "Impossible de créer l'archive — réessayez, ou exportez les documents un par un.",
     linkCopied: "Lien copié — il ouvre directement ce document.",
     linkCopyFailed: "Impossible de copier le lien. Votre navigateur a bloqué l'accès au presse-papiers.",

@@ -491,6 +491,7 @@ export const tr: Dictionary = {
     deletedCount: (n: number) => `${n} belge silindi`,
     exportFailed: "Belge dışa aktarılamadı. Lütfen yeniden deneyin.",
     printFailed: "Belge yazdırmaya hazırlanamadı. Lütfen yeniden deneyin.",
+    pdfNeedsPrint: "Bu belge burada PDF’e dönüştürülemiyor. Yazdır’ı kullanıp PDF olarak kaydet’i seçin.",
     downloadFailed: "Arşiv oluşturulamadı — tekrar deneyin veya belgeleri tek tek dışa aktarın.",
     linkCopied: "Bağlantı kopyalandı — doğrudan bu belgeyi açar.",
     linkCopyFailed: "Bağlantı kopyalanamadı. Tarayıcınız pano erişimini engelledi.",

@@ -16,6 +16,10 @@ export type PdfExportOptions = {
   *  browser does is made as page images instead. Default "raster": every page an image plus an
   *  invisible text layer. */
  renderer?:"raster"|"vector";
+ /** With renderer "vector", what happens to a document it cannot draw as the browser does:
+  *  "raster" (default) makes it as page images; "print" makes no file and rejects with an error
+  *  whose `code` is "pdf-print-only" and whose `misses` say why, so the caller can offer Print. */
+ fallback?:"raster"|"print";
  /** Which renderer made the file; for "raster" after asking for "vector", what it could not draw. */
  onRenderer?:(renderer:"raster"|"vector",misses:string[])=>void;
 };

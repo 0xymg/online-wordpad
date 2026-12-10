@@ -5,7 +5,8 @@
 // messages. Every host call is logged on window.__embed for the probes.
 //
 // Query: ?features=on turns the editor's features on (default: all off, as Mornin starts);
-//        ?title=1 passes a title formatter (default: none, so document.title stays the host's).
+//        ?title=1 passes a title formatter (default: none, so document.title stays the host's);
+//        ?pdf=print exports PDF as Mornin does: vector only, Print for a document it cannot draw.
 // Seed: window.__embedSeedHtml (e.g. from a Playwright init script) replaces the sample document.
 import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,7 @@ type Call = { method: string; id?: string; size?: number; t: number };
 type Log = {
   calls: Call[];
   home: number;
-  toasts: { message: string; kind: string }[];
+  toasts: { message: string; kind: string; action?: { label: string; onClick(): void } }[];
   html: () => string;
   mounted: () => boolean;
   setMounted: (on: boolean) => void;
@@ -64,7 +65,7 @@ function setTheme(next: EditorTheme) {
 }
 
 // ── Toasts: the host's own toaster (a strip in its top bar) ──
-const toasts: { message: string; kind: string }[] = [];
+const toasts: Log["toasts"] = [];
 const toastListeners = new Set<() => void>();
 let toastVersion = 0;
 
@@ -123,13 +124,14 @@ const host: EditorHost = {
     title: params.get("title") ? (name) => `${name} · Host` : null,
     // ?hostTitle=1: the host owns the name (no title bar; window.__embed.setName renames from "outside")
     name: params.get("hostTitle") ? nameStore : undefined,
-    toast: (message, kind) => {
-      toasts.push({ message, kind }); toastVersion++;
+    toast: (message, kind, action) => {
+      toasts.push({ message, kind, action }); toastVersion++;
       for (const fn of toastListeners) fn();
     },
     features: {
       ...(featuresOn ? {} : { import: false, export: false, versionHistory: false, templates: false, googleFonts: false, emojiImages: false }),
       ...(params.get("hostTitle") ? { titleBar: false } : {}),
+      ...(params.get("pdf") === "print" ? { export: true, exportPdf: true, vectorPdf: true, rasterPdf: false } : {}),
       ...(params.get("hostStatus") ? { saveStatus: false } : {}),
     },
   },
@@ -164,6 +166,7 @@ function Frame() {
       <header data-host-topbar className="host-topbar">
         <strong>Host app</strong>
         <span data-host-toast className="host-toast">{last ? `${last.kind}: ${last.message}` : ""}</span>
+        {last?.action && <button type="button" data-host-toast-action onClick={last.action.onClick}>{last.action.label}</button>}
         <button type="button" data-host-mount onClick={() => setMounted((m) => !m)}>
           {mounted ? "Unmount editor" : "Mount editor"}
         </button>
