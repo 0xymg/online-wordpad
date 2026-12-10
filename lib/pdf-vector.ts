@@ -17,13 +17,23 @@ type Color = { r: number; g: number; b: number; a: number };
 type Rect = { left: number; top: number; right: number; bottom: number };
 type Box = { rect: Rect; color: Color };
 type Deco = { line: "underline" | "line-through" | "overline"; color: Color; thickness?: number; offset?: number };
-type Glyph = { text: string; r: DOMRect };
+/** `symbol`: a sign the line's font lacks, drawn from the bundled symbol font (squeezed to the
+ *  browser's box when wider); `emoji`: a colour emoji, drawn as a picture of its ink (CSS px
+ *  around its origin on the line's baseline). */
+type Glyph = { text: string; r: DOMRect; symbol?: { font: PDFFont; scale: number }; emoji?: { image: PDFImage; ink: { left: number; right: number; ascent: number; descent: number } } };
 type Line = { font: PDFFont; size: number; color: Color; glyphs: Glyph[]; descent: number; decos: Deco[]; ligatures: boolean };
 type Paint = { boxes: Box[]; images: { rect: Rect; image: PDFImage }[]; lines: Line[] };
 
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u;
 const INVISIBLE = /[\s\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/u;
 const CONTROLS_ONLY = /^[\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]+$/u;
+// A grapheme the screen draws as a colour emoji: emoji presentation by default or by selector,
+// a keycap, a flag, a skin tone or a joined sequence, with a pictographic base.
+const EMOJI_BASE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u;
+const EMOJI_STYLE = /\p{Emoji_Presentation}|\ufe0f|\u20e3|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200d/u;
+const VARIATION = /[\ufe00-\ufe0f]/u, VARIATIONS = /[\ufe00-\ufe0f]/gu;
+const SYMBOL = /^\p{S}$/u;
+const SYMBOL_FONT = (bold: boolean) => bold ? "DejaVuSans-Bold.ttf" : "DejaVuSans.ttf";
 const ISOLATE = /^"[\u2066-\u2069\u200e\u200f]"$/;
 const NEUTRAL_PSEUDO = "rgba(0, 0, 0, 0)";
 
@@ -327,6 +337,30 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
     }
     return descent;
   };
+  // Colour emoji: drawn by the browser's own text engine on a canvas, in the text's font and colour,
+  // at 4× over the measured ink (an emoji reaches past its range box), once per emoji and look.
+  const emojiImages = new Map<string, Promise<{ image: PDFImage; ink: { left: number; right: number; ascent: number; descent: number } } | undefined>>();
+  const emojiImage = async (css: CSSStyleDeclaration, text: string) => {
+    const font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`, key = `${font}|${css.color}|${text}`;
+    let made = emojiImages.get(key);
+    if (!made) {
+      made = (async () => {
+        const canvas = doc.createElement("canvas"), ctx = canvas.getContext("2d");
+        if (!ctx) return undefined;
+        ctx.font = font;
+        const m = ctx.measureText(text), scale = 4;
+        const ink = { left: Math.ceil(m.actualBoundingBoxLeft) + 1, right: Math.ceil(m.actualBoundingBoxRight) + 1, ascent: Math.ceil(m.actualBoundingBoxAscent) + 1, descent: Math.ceil(m.actualBoundingBoxDescent) + 1 };
+        canvas.width = Math.max(1, (ink.left + ink.right) * scale); canvas.height = Math.max(1, (ink.ascent + ink.descent) * scale);
+        ctx.scale(scale, scale); ctx.font = font; ctx.fillStyle = css.color; ctx.textBaseline = "alphabetic";
+        ctx.fillText(text, ink.left, ink.ascent);
+        try { return { image: await pdf.embedPng(canvas.toDataURL("image/png")), ink }; } catch { return undefined; } finally { canvas.width = 0; canvas.height = 0; }
+      })();
+      emojiImages.set(key, made);
+    }
+    const drawn = await made;
+    if (!drawn) miss("emoji");
+    return drawn;
+  };
   const decorations = new Map<Element, Deco[]>();
   const decosOf = (el: Element): Deco[] => {
     let list = decorations.get(el);
@@ -384,6 +418,7 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
       const embedded = run.advanceWidth / fk.unitsPerEm * size + letterSpacing * .75 * word.length, browser = (word.at(-1)!.r.right - word[0].r.left) * .75;
       if (Math.abs(embedded - browser) > .5 && Math.abs(embedded - browser) / Math.max(browser, 1) > .02) words.bad++;
     };
+    const bold = Number(css.fontWeight) >= 600 || css.fontWeight === "bold";
     let glyphs: Glyph[] = [], word: Glyph[] = [];
     const flush = () => {
       if (word.length) { checkWord(word); word = []; }
@@ -395,10 +430,30 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
     for (const part of segmenter.segment(value)) {
       range.setStart(node, part.index); range.setEnd(node, part.index + part.segment.length);
       if (CONTROLS_ONLY.test(part.segment)) continue;
-      const r = range.getBoundingClientRect(), blank = INVISIBLE.test(part.segment);
-      if (!blank) for (const ch of part.segment) if (!charset.has(ch.codePointAt(0)!) && !INVISIBLE.test(ch)) miss(`missing glyph (${css.fontFamily.split(",")[0].replace(/["']/g, "").trim()})`);
+      // A joined emoji carries zero-width joiners: it is an emoji, not white space.
+      const emoji = EMOJI_BASE.test(part.segment) && EMOJI_STYLE.test(part.segment);
+      const r = range.getBoundingClientRect(), blank = !emoji && INVISIBLE.test(part.segment);
+      // Not in the line's font: a colour emoji becomes a picture, a lone sign (₺, ✓) comes from the
+      // symbol font; anything else (letters of another script) is a miss.
+      let foreign: Pick<Glyph, "symbol" | "emoji"> | undefined;
+      if (emoji) {
+        if (r.width > 0 || r.height > 0) foreign = { emoji: await emojiImage(css, part.segment) };
+      } else if (!blank && [...part.segment].some(ch => !charset.has(ch.codePointAt(0)!) && !INVISIBLE.test(ch) && !VARIATION.test(ch))) {
+        const sign = part.segment.replace(VARIATIONS, "");
+        const symbolFont = SYMBOL.test(sign) ? await fontFor(SYMBOL_FONT(bold)) : undefined;
+        if (symbolFont && new Set(symbolFont.getCharacterSet()).has(sign.codePointAt(0)!)) {
+          const advance = symbolFont.widthOfTextAtSize(sign, size), room = r.width * .75;
+          foreign = { symbol: { font: symbolFont, scale: advance > room + .5 && advance > 0 ? room / advance : 1 } };
+        } else miss(`missing glyph (${css.fontFamily.split(",")[0].replace(/["']/g, "").trim()})`);
+      }
       if (r.width <= 0 && r.height <= 0) { flush(); continue; }
       if (glyphs.length && Math.abs(r.top - glyphs[0].r.top) > 2) flush();
+      if (foreign) {
+        // A word's width is checked around it: "120" in "120₺" still is.
+        if (word.length) { checkWord(word); word = []; }
+        glyphs.push({ text: foreign.symbol ? part.segment.replace(VARIATIONS, "") : part.segment, r, ...foreign });
+        continue;
+      }
       if (blank) { if (word.length) { checkWord(word); word = []; } } else word.push({ text: part.segment, r });
       // A space that takes room (also one alone between two inline runs) is drawn, so the page's
       // text keeps its word breaks; collapsed white space has no box and was skipped above.
@@ -424,39 +479,57 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
     const fontKeys = new Map<PDFFont, PDFName>();
     for (const line of lines) {
       const { font, size, color, glyphs, descent } = line;
-      let key = fontKeys.get(font);
-      if (!key) { key = out.node.newFontDictionary(font.name, font.ref); fontKeys.set(font, key); }
-      let cache = glyphCache.get(font);
-      if (!cache) { cache = new Map(); glyphCache.set(font, cache); }
-      const items = pdf.context.obj([]);
-      // Each grapheme at its browser position; a word the font joins into a ligature (Carlito's
-      // "ti", "t\u0131") is drawn whole, as the browser draws it, from its first grapheme.
       // Each grapheme at its browser position; graphemes the font joins into one glyph (Carlito's
       // "ti") are drawn together, as the browser draws them, from the first one's position.
       const fk = (font as unknown as { embedder: { font: { layout(text: string): { glyphs: { codePoints: number[] }[] } } } }).embedder.font;
       let ligatureWords = ligatureCache.get(font);
       if (!ligatureWords) { ligatureWords = new Map(); ligatureCache.set(font, ligatureWords); }
-      const units: { text: string; r: DOMRect }[] = [];
+      const units: Glyph[] = [];
       for (let i = 0; i < glyphs.length;) {
+        // A word runs to a space or to a sign drawn from another font or as a picture.
+        if (glyphs[i].symbol || glyphs[i].emoji) { units.push(glyphs[i++]); continue; }
         let j = i;
-        while (j < glyphs.length && glyphs[j].text !== " ") j++;
+        while (j < glyphs.length && glyphs[j].text !== " " && !glyphs[j].symbol && !glyphs[j].emoji) j++;
         const word = glyphs.slice(i, j), key = word.map(g => g.text).join("");
         let groups = j - i > 1 && line.ligatures ? ligatureWords.get(key) : null;
         if (groups === undefined) { groups = ligatureGroups(word.map(g => g.text), fk.layout(key).glyphs); ligatureWords.set(key, groups); }
         if (!groups) units.push(...word);
         else for (let k = 0, at = 0; k < groups.length; at += groups[k++]) units.push({ text: word.slice(at, at + groups[k]).map(g => g.text).join(""), r: word[at].r });
-        if (j < glyphs.length) units.push(glyphs[j]);
-        i = j + 1;
+        if (j < glyphs.length && glyphs[j].text === " ") { units.push(glyphs[j]); i = j + 1; } else i = j;
       }
-      units.forEach((unit, i) => {
-        let encoded = cache!.get(unit.text);
-        if (!encoded) { encoded = { hex: font.encodeText(unit.text), advance: font.widthOfTextAtSize(unit.text, 1000) }; cache!.set(unit.text, encoded); }
-        items.push(encoded.hex);
-        const next = units[i + 1];
-        if (next) items.push(PDFNumber.of(encoded.advance - (next.r.left - unit.r.left) * .75 * 1000 / size));
-      });
-      const baseline = Y(glyphs[0].r.bottom) + descent;
-      out.pushOperators(pushGraphicsState(), fill(color), beginText(), setFontAndSize(key, size), setTextMatrix(1, 0, 0, 1, X(glyphs[0].r.left), baseline), PDFOperator.of(PDFOperatorNames.ShowTextAdjusted, [items]), endText(), popGraphicsState());
+      // Runs of one font: the line's, or the symbol font's (each sign alone, squeezed when wider
+      // than the browser's box); emoji are pictures over their ink.
+      // The baseline from a glyph of the line's own font: an emoji's or a sign's box comes from
+      // another font, taller or lower.
+      const ref = glyphs.find(g => !g.emoji && !g.symbol) ?? glyphs[0], baseline = Y(ref.r.bottom) + descent;
+      const textRun = (run: Glyph[], runFont: PDFFont, scale: number) => {
+        let runKey = fontKeys.get(runFont);
+        if (!runKey) { runKey = out.node.newFontDictionary(runFont.name, runFont.ref); fontKeys.set(runFont, runKey); }
+        let runCache = glyphCache.get(runFont);
+        if (!runCache) { runCache = new Map(); glyphCache.set(runFont, runCache); }
+        const items = pdf.context.obj([]);
+        run.forEach((unit, i) => {
+          let encoded = runCache!.get(unit.text);
+          if (!encoded) { encoded = { hex: runFont.encodeText(unit.text), advance: runFont.widthOfTextAtSize(unit.text, 1000) }; runCache!.set(unit.text, encoded); }
+          items.push(encoded.hex);
+          const next = run[i + 1];
+          if (next) items.push(PDFNumber.of(encoded.advance - (next.r.left - unit.r.left) * .75 * 1000 / size));
+        });
+        out.pushOperators(pushGraphicsState(), fill(color), beginText(), setFontAndSize(runKey, size), ...(scale !== 1 ? [PDFOperator.of(PDFOperatorNames.SetTextHorizontalScaling, [PDFNumber.of(scale * 100)])] : []), setTextMatrix(1, 0, 0, 1, X(run[0].r.left), baseline), PDFOperator.of(PDFOperatorNames.ShowTextAdjusted, [items]), endText(), popGraphicsState());
+      };
+      for (let i = 0; i < units.length;) {
+        const unit = units[i];
+        if (unit.emoji) {
+          const { image, ink } = unit.emoji, x = X(unit.r.left) - ink.left * .75;
+          out.drawImage(image, { x, y: baseline - ink.descent * .75, width: (ink.left + ink.right) * .75, height: (ink.ascent + ink.descent) * .75 });
+          i++; continue;
+        }
+        if (unit.symbol) { textRun([unit], unit.symbol.font, unit.symbol.scale); i++; continue; }
+        let j = i;
+        while (j < units.length && !units[j].symbol && !units[j].emoji) j++;
+        textRun(units.slice(i, j), font, 1);
+        i = j;
+      }
     }
     for (const { font, size, glyphs, descent, decos } of lines) {
       if (!decos.length) continue;
@@ -464,7 +537,7 @@ export async function paintVectorPdf(frame: HTMLIFrameElement, pages: PrintCopyP
       // CSS px; an underline starts max(1, ceil(thickness / 2)) px below the baseline; a line-through
       // is centred a third of the ascent above it; an overline sits on the ascent.
       const fk = (font as unknown as { embedder: { font: { unitsPerEm: number; ascent: number } } }).embedder.font;
-      const px = size / .75, ascent = fk.ascent / fk.unitsPerEm * px, baseline = glyphs[0].r.bottom - descent / .75;
+      const px = size / .75, ascent = fk.ascent / fk.unitsPerEm * px, baseline = (glyphs.find(g => !g.emoji && !g.symbol) ?? glyphs[0]).r.bottom - descent / .75;
       let last = glyphs.length - 1;
       while (last > 0 && INVISIBLE.test(glyphs[last].text)) last--;
       const x1 = X(glyphs[0].r.left), x2 = X(glyphs[last].r.right);
