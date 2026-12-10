@@ -2378,6 +2378,8 @@ export default function Editor({
           pageNumberFormat,
           pdfFontUrl: assets && ((name: string) => assets.pdfFontUrl(name)),
           absoluteUrls: !!host.embed,
+          // Standalone, the vector renderer is opt-in from devtools (localStorage) until it is the default.
+          renderer: host.embed?.features?.vectorPdf || (!host.embed && localStorage.getItem("edtr:pdf-renderer") === "vector") ? "vector" : "raster",
         },activeSnapshot && v && !v.isDestroyed && v.state.doc === activeSnapshot ? v : undefined), `${safe}.pdf`);
       } else if (fmt === "md") {
         downloadBlob(new Blob([docToMarkdown(doc)], { type: "text/markdown" }), `${safe}.md`);

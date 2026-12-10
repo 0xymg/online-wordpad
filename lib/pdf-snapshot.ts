@@ -4,6 +4,7 @@
  */
 import { PDFDocument,type PDFFont,type PDFPage,PDFName,PDFString,PDFHexString,PDFNumber,PDFOperator,PDFOperatorNames,endMarkedContent,beginText,endText,setFontAndSize,setTextMatrix,setTextRenderingMode,TextRenderingMode,pushGraphicsState,popGraphicsState } from "pdf-lib";
 import { pdfFontkit as fontkit } from "./pdf-fontkit";
+import { fontData, fontFile } from "./pdf-fonts";
 import { toCanvas,getFontEmbedCSS } from "html-to-image";
 import type { EditorView } from "prosemirror-view";
 import type { Node as PMNode } from "prosemirror-model";
@@ -11,17 +12,10 @@ import { defaultDocumentLayout } from "./document-layout";
 import { getDocumentModel } from "./document-model";
 import { collectNoteIndex } from "./document-notes";
 import { collectReferenceIndex } from "./document-references";
-import { preparePrintLayout } from "./print-layout";
+import { preparePrintCopy, preparePrintLayout } from "./print-layout";
 import { printPageStyle } from "./print-style";
-import { printedLinkTargets, type PdfLinkTarget } from "./pdf-link-targets";
+import { printedLinkTargets, sheetRegion, type PdfLinkTarget, type PrintRegion } from "./pdf-link-targets";
 import type { PdfExportOptions } from "./pdf-export";
-const fontBytes=new Map<string,Promise<ArrayBuffer>>();
-function fontFile(css:CSSStyleDeclaration,text:string){
- if(/[\u0600-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/u.test(text))return'NotoSansArabic.ttf';
- const family=css.fontFamily.toLowerCase(),base=/calibri|carlito/.test(family)?'Carlito':/courier|consolas|mono/.test(family)?'LiberationMono':/times|georgia|garamond|cambria|serif/.test(family)&&!family.includes('sans-serif')?'LiberationSerif':'LiberationSans';
- const bold=Number(css.fontWeight)>=600||css.fontWeight==='bold',italic=css.fontStyle!=='normal';
- return`${base}-${bold&&italic?'BoldItalic':bold?'Bold':italic?'Italic':'Regular'}.ttf`;
-}
 // fontUrl: where the embedded search fonts come from (EditorHost.assets.pdfFontUrl); default /pdf-fonts on this origin.
 async function hiddenText(page:PDFPage,sheet:HTMLElement,fonts:Map<string,Promise<PDFFont>>,fontUrl?:(file:string)=>string){
  const doc=sheet.ownerDocument,win=doc.defaultView!,box=sheet.getBoundingClientRect(),walker=doc.createTreeWalker(sheet,NodeFilter.SHOW_TEXT),segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'});
@@ -36,7 +30,7 @@ async function hiddenText(page:PDFPage,sheet:HTMLElement,fonts:Map<string,Promis
   // so conforming PDF readers can copy the logical run as a unit.
   let line='',rect:DOMRect|null=null,arabic=false,parts:Array<{text:string;rect:DOMRect}>=[];
   const flush=async()=>{if(!line||!rect){line='';rect=null;return;}const file=fontFile(css,line);let font=fonts.get(file);
-   if(!font){const url=fontUrl?fontUrl(file):`${location.origin}/pdf-fonts/${file}`;let bytes=fontBytes.get(url);if(!bytes){bytes=fetch(url).then(r=>{if(!r.ok)throw new Error('PDF font unavailable');return r.arrayBuffer();});fontBytes.set(url,bytes);}font=bytes.then(data=>page.doc.embedFont(data,{subset:true}));fonts.set(file,font);}
+   if(!font){font=fontData(file,fontUrl).then(data=>page.doc.embedFont(data,{subset:true}));fonts.set(file,font);}
    const embedded=await font,size=Number.parseFloat(css.fontSize)*.75;
    // Range bottoms include the actual browser font box. Its measured descent
    // establishes the baseline even when glyphs use a fallback face. The PDF's
@@ -72,11 +66,10 @@ async function hiddenText(page:PDFPage,sheet:HTMLElement,fonts:Map<string,Promis
 
 }
 /** Internal reference links are PDF GoTo actions, never website fragment URLs. */
-function addPdfLinks(pdf: PDFDocument, sheets: HTMLElement[], targets: Map<string, PdfLinkTarget>) {
+function addPdfLinks(pdf: PDFDocument, regions: PrintRegion[], targets: Map<string, PdfLinkTarget>) {
  const pages = pdf.getPages();
- sheets.forEach((sheet, index) => {
-  const page = pages[index], box = sheet.getBoundingClientRect();
-  for (const element of sheet.querySelectorAll<HTMLElement>('a[href], [data-edtr-reference], [data-edtr-note-reference], [data-note-owner-id][data-note-block="0"] sup')) {
+ regions.forEach(({ root, boxes }) => {
+  for (const element of root.querySelectorAll<HTMLElement>('a[href], [data-edtr-reference], [data-edtr-note-reference], [data-note-owner-id][data-note-block="0"] sup')) {
    if (element.hasAttribute('data-edtr-reference') && element.closest('a[href]')) continue;
    let target: PdfLinkTarget | undefined, uri: string | undefined;
    if (element.hasAttribute('data-edtr-note-reference')) {
@@ -104,7 +97,8 @@ function addPdfLinks(pdf: PDFDocument, sheets: HTMLElement[], targets: Map<strin
      if (!uri) continue;
     }
    }
-   for (const rect of element.getClientRects()) {
+   for (const rect of element.getClientRects()) for (const box of boxes) {
+    const page = pages[box.pageIndex];
     const left = Math.max(rect.left, box.left), right = Math.min(rect.right, box.right);
     const top = Math.max(rect.top, box.top), bottom = Math.min(rect.bottom, box.bottom);
     if (right - left < .1 || bottom - top < .1) continue;
@@ -121,7 +115,9 @@ const absoluteUrl=(url:string)=>{try{return new URL(url,document.baseURI).href;}
 const absoluteCssUrls=(css:string)=>css.replace(/url\((['"]?)(?![a-z][\w+.-]*:|#)([^'")]+)\1\)/gi,(_,quote:string,url:string)=>`url(${quote}${absoluteUrl(url)}${quote})`);
 async function snapshotFrame(host:HTMLElement,absoluteUrls=false){
  const iframe=document.createElement('iframe');iframe.title='PDF document';iframe.setAttribute('aria-hidden','true');iframe.style.cssText='position:fixed;left:-100000px;top:0;width:1800px;height:2000px;visibility:hidden;pointer-events:none';document.body.appendChild(iframe);
- const doc=iframe.contentDocument!;
+ // A standards-mode document, as the editor is: about:blank is in quirks mode, where tables and
+ // pre blocks lay out shorter than the editor measured, and pages drift from their page breaks.
+ const doc=iframe.contentDocument!;doc.open();doc.write('<!DOCTYPE html><html><head></head><body></body></html>');doc.close();
  if(!absoluteUrls){const base=doc.createElement('base');base.href=location.origin+'/';doc.head.appendChild(base);}
  const pending:Promise<void>[]=[];
  for(const source of document.querySelectorAll<HTMLStyleElement|HTMLLinkElement>('style,link[rel="stylesheet"]')){
@@ -141,15 +137,38 @@ async function snapshotFrame(host:HTMLElement,absoluteUrls=false){
  *  would otherwise set its src to "" and wait for an event that never comes, and the export would
  *  never finish. A transparent 1×1 PNG. */
 const BLANK_IMAGE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+const pdfBlob=(bytes:Uint8Array)=>new Blob([new Uint8Array(bytes).buffer as ArrayBuffer],{type:'application/pdf'});
+/** The vector PDF (lib/pdf-vector.ts), or why it cannot draw this document. */
+async function vectorPdfBlob(view:EditorView,opts:PdfExportOptions,targets:ReadonlySet<string>,credit?:{title:string;date:string}):Promise<Blob|string[]>{
+ const host=document.createElement('div');host.className='edtr-print-root';
+ const pages=await preparePrintCopy(view,host,credit);
+ const frame=await snapshotFrame(host,opts.absoluteUrls);
+ try{
+  const { paintVectorPdf }=await import('./pdf-vector');
+  const result=await paintVectorPdf(frame,pages,{title:opts.title,fontUrl:opts.pdfFontUrl});
+  if('misses' in result)return result.misses;
+  addPdfLinks(result.pdf,[result.region],printedLinkTargets([result.region],targets));
+  // Font subsets are built one at a time with a pause between, and saving yields as it goes.
+  for(const font of result.fonts){await font.embed();await new Promise(resolve=>setTimeout(resolve,0));}
+  return pdfBlob(await result.pdf.save({objectsPerTick:50}));
+ }finally{frame.remove();}
+}
 export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promise<Blob>{
  getDocumentModel(view.state.doc);
- const host=document.createElement('div');host.className='edtr-print-root';
- await preparePrintLayout(view,host,opts.headerFooter?{title:opts.title,date:new Date().toLocaleDateString()}:undefined);
+ const credit=opts.headerFooter?{title:opts.title,date:new Date().toLocaleDateString()}:undefined;
  const index = collectReferenceIndex(view.state.doc), targets = new Set<string>();
  for (const target of index.targets) if (index.byId.get(target.id)?.length === 1) targets.add(target.id);
  for (const note of collectNoteIndex(view.state.doc).notes) {
   targets.add(`note-owner:${note.noteId}`); targets.add(`note-body:${note.noteId}`);
  }
+ let misses:string[]=[];
+ if(opts.renderer==='vector'){
+  const vector=await vectorPdfBlob(view,opts,targets,credit);
+  if(vector instanceof Blob){opts.onRenderer?.('vector',[]);return vector;}
+  misses=vector;
+ }
+ const host=document.createElement('div');host.className='edtr-print-root';
+ await preparePrintLayout(view,host,credit);
  // html-to-image discovers fonts using instanceof HTMLElement. Its font scan
  // cannot descend into another window's elements, so collect from a main-window
  // clone before capturing the isolated, light-mode page artwork.
@@ -174,8 +193,9 @@ export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promi
    const image=await pdf.embedPng(canvas.toDataURL('image/png'));page.drawImage(image,{x:0,y:0,width,height});canvas.width=0;canvas.height=0;
    await hiddenText(page,sheet,fonts,opts.pdfFontUrl);
   }
-  addPdfLinks(pdf, sheets, printedLinkTargets(sheets, targets));
-  const bytes=await pdf.save();return new Blob([new Uint8Array(bytes).buffer],{type:'application/pdf'});
+  const regions=sheets.map(sheetRegion);
+  addPdfLinks(pdf, regions, printedLinkTargets(regions, targets));
+  const bytes=await pdf.save();opts.onRenderer?.('raster',misses);return pdfBlob(bytes);
  }finally{frame.remove();}
 }
 export async function docToScreenPdfBlob(doc:PMNode,opts:PdfExportOptions,active?:EditorView){

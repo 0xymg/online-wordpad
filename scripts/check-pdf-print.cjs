@@ -14,6 +14,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});try{
  const base=process.env.BASE_URL||'http://localhost:3107', page=await browser.newPage({viewport:{width:1550,height:1100}}), errors=[];
  page.on('pageerror',e=>errors.push(e.message));
+ // PDF_RENDERER=vector runs the same checks against the vector exporter.
+ if(process.env.PDF_RENDERER)await page.addInitScript(r=>localStorage.setItem('edtr:pdf-renderer',r),process.env.PDF_RENDERER);
  await page.goto(base+'/pad');await page.locator('.ProseMirror').waitFor();await page.waitForTimeout(1000);
  await page.locator('input[type=file][accept*=".docx"]').setInputFiles(source);await page.waitForFunction(()=>document.querySelector('.pm-running-header')?.textContent.includes('FIRST HEADER'));
  async function exportPdf(name){await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const event=page.waitForEvent('download');await page.getByRole('menuitem',{name:'PDF (.pdf)',exact:true}).click();const file=path.join(dir,name);await(await event).saveAs(file);return file;}

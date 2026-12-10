@@ -97,6 +97,10 @@ export interface EditorEmbed {
     /** PDF among the export formats (it renders every page to an image on the main thread).
      *  Off: Export offers the others; Print (Save as PDF in the browser's dialog) stays. */
     exportPdf?: boolean;
+    /** PDF export draws real text, boxes and images (searchable, sharp, small) instead of a picture
+     *  of each page; a document it cannot draw as the screen shows it is still made as pictures.
+     *  Default off. */
+    vectorPdf?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */

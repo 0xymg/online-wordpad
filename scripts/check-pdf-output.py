@@ -51,14 +51,28 @@ print('PASS natural table pagination: every row exactly once, all page fields/to
 # Allow subpixel crop/raster antialiasing while catching changed font metrics,
 # shifted tables and a second export scale. The samples are browser page crops.
 from PIL import Image, ImageChops, ImageFilter, ImageStat
+
+
+def artwork_of(path, index, width=None):
+    """The page as drawn: the page image of a raster export, or a render of a vector page."""
+    page = PdfReader(path).pages[index]
+    images = page.images
+    if len(images) == 1 and images[0].image.width >= float(page.mediabox.width):
+        return images[0].image.convert('RGB')
+    import pypdfium2  # vector pages are rendered (pip install pypdfium2)
+    vector = pypdfium2.PdfDocument(str(path))[index]
+    scale = (width or 2 * vector.get_width()) / vector.get_width()
+    return vector.render(scale=scale).to_pil().convert('RGB')
+
+
 for document, prefix in [('export.pdf', 'print'), ('natural-export.pdf', 'natural-print')]:
     reader = PdfReader(root / document)
     for index, suffix in enumerate(('first', 'second')):
         sample = root / f'{prefix}-{suffix}-sheet.png'
         if not sample.exists():
             continue
-        artwork = reader.pages[index].images[0].image.convert('RGB')
         screen = Image.open(sample).convert('RGB')
+        artwork = artwork_of(root / document, index, screen.width)
         artwork = artwork.resize(screen.size, Image.Resampling.LANCZOS)
         difference = ImageChops.difference(artwork.filter(ImageFilter.GaussianBlur(2)), screen.filter(ImageFilter.GaussianBlur(2)))
         assert max(ImageStat.Stat(difference).mean) < 2, (document, index, ImageStat.Stat(difference).mean)
@@ -68,7 +82,7 @@ if zoom.exists():
     assert len(regular.pages) == len(small.pages)
     for index, (normal_page, zoom_page) in enumerate(zip(regular.pages, small.pages)):
         assert normal_page.mediabox == zoom_page.mediabox
-        a, b = normal_page.images[0].image.convert('RGB'), zoom_page.images[0].image.convert('RGB')
+        a, b = artwork_of(root / 'export.pdf', index), artwork_of(zoom, index)
         assert a.size == b.size
         assert max(ImageStat.Stat(ImageChops.difference(a, b)).mean) < 1, (index, 'Zoom changed PDF artwork')
 print('PASS screen/PDF artwork, embedded font geometry and zoom-independent physical scale.')
