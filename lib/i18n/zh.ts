@@ -488,6 +488,7 @@ export const zh: Dictionary = {
     deletedCount: (n: number) => `已删除 ${n} 份文稿`,
     exportFailed: "无法导出此文档，请重试。",
     printFailed: "无法准备打印文档，请重试。",
+    pdfNeedsPrint: "此文档无法在此处生成 PDF。请使用“打印”并选择“存储为 PDF”。",
     downloadFailed: "无法生成压缩包 — 请重试，或逐个导出文稿。",
     linkCopied: "链接已复制，可直接打开本文档。",
     linkCopyFailed: "无法复制链接，浏览器阻止了剪贴板访问。",

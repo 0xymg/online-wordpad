@@ -65,8 +65,9 @@ export interface EditorEmbed {
   theme: { subscribe(onChange: () => void): () => void; getSnapshot(): EditorTheme };
   /** Window title for the open document; null/absent: the editor leaves document.title alone. */
   title?: ((documentName: string) => string) | null;
-  /** Messages the editor would show in its own toaster. Absent: the editor's toaster is used. */
-  toast?(message: string, kind: "info" | "success" | "error"): void;
+  /** Messages the editor would show in its own toaster. Absent: the editor's toaster is used.
+   *  `action`, when given, is a button the message needs (e.g. Print when a PDF cannot be made). */
+  toast?(message: string, kind: "info" | "success" | "error", action?: { label: string; onClick(): void }): void;
   /** The open document's name as the host knows it (a rename made in the host's own title field):
    *  the editor adopts every change (window title, export name; auto-titling stops unless it is still
    *  an "Untitled" name) and does not call `documents.rename` back for it. Renames made in the editor
@@ -98,9 +99,13 @@ export interface EditorEmbed {
      *  Off: Export offers the others; Print (Save as PDF in the browser's dialog) stays. */
     exportPdf?: boolean;
     /** PDF export draws real text, boxes and images (searchable, sharp, small) instead of a picture
-     *  of each page; a document it cannot draw as the screen shows it is still made as pictures.
-     *  Default off. */
+     *  of each page; a document it cannot draw as the screen shows it is still made as pictures,
+     *  unless `rasterPdf` is off. Default off. */
     vectorPdf?: boolean;
+    /** PDF made as a picture of each page (slow: seconds per page on the main thread). Off: with
+     *  `vectorPdf`, a document the vector renderer cannot draw gets no file and a message pointing
+     *  to Print (Save as PDF); without `vectorPdf`, Export offers no PDF. Default on. */
+    rasterPdf?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */

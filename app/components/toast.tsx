@@ -45,7 +45,7 @@ type ToastOpts = {
 };
 
 /** A host's own toaster (embed mode): every message goes there instead of <Toaster>. */
-export type ToastSink = (message: string, kind: "info" | "success" | "error") => void;
+export type ToastSink = (message: string, kind: "info" | "success" | "error", action?: ToastItem["action"]) => void;
 let sink: ToastSink | null = null;
 
 /** Routes toasts to `next` (null: back to <Toaster>). The editor sets it while it is mounted. */
@@ -57,7 +57,7 @@ export function toast(message: string, opts?: ToastOpts) {
   if (sink) {
     // The host knows three kinds; a warning (e.g. "select text first") is information.
     const variant = opts?.variant ?? "info";
-    sink(message, variant === "success" || variant === "error" ? variant : "info");
+    sink(message, variant === "success" || variant === "error" ? variant : "info", opts?.action);
     return 0;
   }
   const id = nextId++;

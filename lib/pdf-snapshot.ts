@@ -166,6 +166,7 @@ export async function viewToPdfBlob(view:EditorView,opts:PdfExportOptions):Promi
   const vector=await vectorPdfBlob(view,opts,targets,credit);
   if(vector instanceof Blob){opts.onRenderer?.('vector',[]);return vector;}
   misses=vector;
+  if(opts.fallback==='print')throw Object.assign(new Error('This document needs Print to make a PDF'),{code:'pdf-print-only',misses});
  }
  const host=document.createElement('div');host.className='edtr-print-root';
  await preparePrintLayout(view,host,credit);
