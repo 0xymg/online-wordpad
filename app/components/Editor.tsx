@@ -71,7 +71,10 @@ import "./text-box.css";
 import { insertTextBox } from "@/lib/text-box";
 import { createTextBoxNodeView } from "@/lib/text-box-node-view";
 import Toolbar from "./Toolbar";
-import RibbonPanel, { type RibbonTab } from "./RibbonPanels";
+import type { RibbonTab } from "./ribbon-tabs";
+// The tabs' panels load only in a host that turns them on (features.compactToolbar)
+const loadRibbonPanel = () => import("./RibbonPanels");
+const RibbonPanel = lazy(loadRibbonPanel);
 import TableContextMenu from "./TableContextMenu";
 import {
   paginationPlugin, paginationKey, remeasurePagination, COLUMN_LAYOUT_STATUS_EVENT,
@@ -1133,6 +1136,8 @@ export default function Editor({
   // features.compactToolbar: one row under tabs (Toolbar's `ribbon`); the tab is not kept
   const compactToolbar = embed?.features?.compactToolbar === true;
   const [ribbonTab, setRibbonTab] = useState<RibbonTab>("home");
+  // fetched with the editor, so the first tab other than Home opens at once
+  useEffect(() => { if (compactToolbar) void loadRibbonPanel(); }, [compactToolbar]);
   const canExport = embed?.features?.export !== false;
   const vectorPdf = !!embed?.features?.vectorPdf, rasterPdf = embed?.features?.rasterPdf !== false;
   const canExportPdf = embed?.features?.exportPdf !== false && (rasterPdf || vectorPdf);
@@ -3729,7 +3734,7 @@ export default function Editor({
             tab: ribbonTab,
             onTab: setRibbonTab,
             // The menus' handlers and switches (see <MenuBar> above), for the tabs other than Home
-            panel: ribbonTab === "home" ? null : <RibbonPanel tab={ribbonTab}
+            panel: ribbonTab === "home" ? null : <Suspense fallback={null}><RibbonPanel tab={ribbonTab}
               viewRef={viewRef} onShowHome={showHome} onOpenFile={openFileDialog} onSave={saveNow}
               onShowVersions={hostVersions ? openHostVersions : openVersions} onRenameDoc={renameActiveDoc}
               onExport={exportActive} onPrint={handlePrint} printHeaderFooter={printHeaderFooter}
@@ -3746,7 +3751,7 @@ export default function Editor({
               spellcheckOn={spellcheckOn} onToggleSpellcheck={toggleSpellcheck} spellLang={spellLang} onSpellLangChange={changeSpellLang}
               focusMode={focusMode} onToggleFocusMode={toggleFocusMode} readingAloud={readingAloud} onToggleReadAloud={toggleReadAloud}
               canImport={canImport} canExport={canExport} canExportPdf={canExportPdf} canVersions={canVersions}
-            />,
+            /></Suspense>,
           } : undefined}
           nativeEmoji={embed?.features?.emojiImages === false}
         />

@@ -17,7 +17,7 @@ import { undo, redo } from "prosemirror-history";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import ColorPicker from "./ColorPicker";
-import { RIBBON_TABS, type RibbonTab } from "./RibbonPanels";
+import { RIBBON_TABS, type RibbonTab } from "./ribbon-tabs";
 import { AccentImageSquare, AccentListBullets, AccentListNumbers, AccentSmiley, AccentTextIndent, AccentTextOutdent } from "./toolbar-accents";
 import { ensureEditorFont } from "@/lib/editor-fonts";
 import { DEFAULT_DOCUMENT_FONT, DEFAULT_DOCUMENT_FONT_CSS, primaryDocumentFont } from "@/lib/document-font";
@@ -436,7 +436,10 @@ function Toolbar({
     mark();
     const observer = new ResizeObserver(mark);
     observer.observe(row);
-    return () => observer.disconnect();
+    // a tab's groups can arrive after the switch (its panel loads lazily)
+    const children = new MutationObserver(mark);
+    children.observe(row, { childList: true });
+    return () => { observer.disconnect(); children.disconnect(); };
   }, [singleRow, ribbon?.tab]);
 
   const home = (
