@@ -17,6 +17,7 @@ import { undo, redo } from "prosemirror-history";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import ColorPicker from "./ColorPicker";
+import { AccentImageSquare, AccentListBullets, AccentListNumbers, AccentSmiley, AccentTextIndent, AccentTextOutdent } from "./toolbar-accents";
 import { ensureEditorFont } from "@/lib/editor-fonts";
 import { DEFAULT_DOCUMENT_FONT, DEFAULT_DOCUMENT_FONT_CSS, primaryDocumentFont } from "@/lib/document-font";
 import { useT } from "./I18nProvider";
@@ -237,12 +238,14 @@ const InsertGroup = memo(function InsertGroup({
   sz: number;
   nativeEmoji?: boolean;
 }) {
+  // One row: Sheets-style colour accents on the commands Word colours (toolbar-accents.tsx)
+  const accent = useContext(SingleRow);
   return (
     <Group label={t.toolbar.groupInsert}>
       {/* Row 1: link image divider pagebreak */}
       <Row>
         <TBtn onClick={onLinkAdd}       tip={t.toolbar.insertLink}>       <Link size={sz} /></TBtn>
-        <TBtn onClick={onImageAdd}      tip={t.toolbar.insertImage}>      <ImageSquare size={sz} /></TBtn>
+        <TBtn onClick={onImageAdd}      tip={t.toolbar.insertImage}>      {accent ? <AccentImageSquare size={sz} /> : <ImageSquare size={sz} />}</TBtn>
         <TBtn onClick={onInsertDivider} tip={t.toolbar.insertDivider}>    <Minus size={sz} /></TBtn>
         <TBtn onClick={onPageBreakAdd}  tip={t.toolbar.insertPageBreak}>
           <span className="text-[9px] font-bold leading-none tracking-tight">PB</span>
@@ -255,7 +258,7 @@ const InsertGroup = memo(function InsertGroup({
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>
                 <button type="button" aria-label={t.toolbar.insertEmoji} onMouseDown={(e) => e.preventDefault()} className={BTN}>
-                  <Smiley size={sz} />
+                  {accent ? <AccentSmiley size={sz} /> : <Smiley size={sz} />}
                 </button>
               </PopoverTrigger>
             </TooltipTrigger>
@@ -531,10 +534,10 @@ function Toolbar({
         </Row>
         {/* Row 2: list + indent + code + quote */}
         <Row>
-          <TBtn onClick={() => cmd(wrapInList(schema.nodes.bullet_list))}  tip={t.toolbar.bulletedList}>   <ListBullets size={sz} /></TBtn>
-          <TBtn onClick={() => cmd(wrapInList(schema.nodes.ordered_list))} tip={t.toolbar.numberedList}>  <ListNumbers size={sz} /></TBtn>
-          <TBtn onClick={() => adjustIndent(-1)}                           tip={t.format.decreaseIndent}> <TextOutdent size={sz} /></TBtn>
-          <TBtn onClick={() => adjustIndent(1)}                            tip={t.format.increaseIndent}> <TextIndent size={sz} /></TBtn>
+          <TBtn onClick={() => cmd(wrapInList(schema.nodes.bullet_list))}  tip={t.toolbar.bulletedList}>   {singleRow ? <AccentListBullets size={sz} /> : <ListBullets size={sz} />}</TBtn>
+          <TBtn onClick={() => cmd(wrapInList(schema.nodes.ordered_list))} tip={t.toolbar.numberedList}>  {singleRow ? <AccentListNumbers size={sz} /> : <ListNumbers size={sz} />}</TBtn>
+          <TBtn onClick={() => adjustIndent(-1)}                           tip={t.format.decreaseIndent}> {singleRow ? <AccentTextOutdent size={sz} /> : <TextOutdent size={sz} />}</TBtn>
+          <TBtn onClick={() => adjustIndent(1)}                            tip={t.format.increaseIndent}> {singleRow ? <AccentTextIndent size={sz} /> : <TextIndent size={sz} />}</TBtn>
           <TBtn onClick={() => cmd(setBlockType(schema.nodes.code_block))} tip={t.toolbar.codeBlock}>     <Code size={sz} /></TBtn>
           <TBtn onClick={() => cmd(wrapIn(schema.nodes.blockquote))}       tip={t.toolbar.blockquote}>     <Quotes size={sz} /></TBtn>
         </Row>
