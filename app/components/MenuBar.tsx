@@ -92,7 +92,8 @@ interface MenuBarProps {
   onPageBreakAdd: () => void;
   onLinkAdd: () => void;
   onImageAdd: () => void;
-  onImageUrlAdd: () => void;
+  /** Absent: Insert → Picture from URL is not offered (EditorEmbed.features.remoteImages off). */
+  onImageUrlAdd?: () => void;
   onInsertTextBox: () => void;
   onInsertDivider: () => void;
   onInsertSymbol: (text: string) => void;
@@ -147,6 +148,7 @@ interface MenuBarProps {
   /** Feature switches of an embedding host (default on). */
   canImport?: boolean;
   canExport?: boolean;
+  canExportPdf?: boolean;
   canVersions?: boolean;
   canTemplates?: boolean;
 }
@@ -259,7 +261,7 @@ function MenuBar({
   pageNumbers, onPageNumbersChange, pageNumberFormat, onPageNumberFormatChange,
   isDark, onToggleDark,
   user, onLogin, onLogout, onOpenProfile,
-  embedded = false, titleBar = true, hostMenu, canImport = true, canExport = true, canVersions = true, canTemplates = true,
+  embedded = false, titleBar = true, hostMenu, canImport = true, canExport = true, canExportPdf = true, canVersions = true, canTemplates = true,
 }: MenuBarProps) {
   const t = useT();
   const isMac = useSyncExternalStore(subscribePlatform, macPlatform, serverPlatform);
@@ -390,7 +392,7 @@ function MenuBar({
             <MenubarSubTrigger>{t.file.export}</MenubarSubTrigger>
             <MenubarSubContent>
               <MenubarItem onClick={() => onExport("docx")}>{t.file.exportDocx}</MenubarItem>
-              <MenubarItem onClick={() => onExport("pdf")}>{t.file.exportPdf}</MenubarItem>
+              {canExportPdf && <MenubarItem onClick={() => onExport("pdf")}>{t.file.exportPdf}</MenubarItem>}
               <MenubarItem onClick={() => onExport("rtf")}>{t.file.exportRtf}</MenubarItem>
               <MenubarItem onClick={() => onExport("html")}>{t.file.exportHtml}</MenubarItem>
               <MenubarItem onClick={() => onExport("md")}>{t.file.exportMd}</MenubarItem>
@@ -591,7 +593,7 @@ function MenuBar({
             {t.insert.link} <MenubarShortcut>Ctrl+K</MenubarShortcut>
           </MenubarItem>
           <MenubarItem onClick={onImageAdd}>{t.insert.pictureFile}</MenubarItem>
-          <MenubarItem onClick={onImageUrlAdd}>{t.insert.pictureUrl}</MenubarItem>
+          {onImageUrlAdd && <MenubarItem onClick={onImageUrlAdd}>{t.insert.pictureUrl}</MenubarItem>}
           <MenubarItem onClick={onInsertTextBox}>{textBoxLabels(locale).insert}</MenubarItem>
           <MenubarItem onClick={() => onInsertTable(3, 3)}>{`${t.insert.table} (${t.tableMenu.rowsByCols(3, 3)})`}</MenubarItem>
           <MenubarItem onClick={onHeaderFooter}>{t.running.title}…</MenubarItem>
