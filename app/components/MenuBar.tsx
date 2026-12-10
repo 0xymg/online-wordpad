@@ -54,7 +54,7 @@ const subscribePlatform = () => () => {};
 const macPlatform = () => /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 const serverPlatform = () => false;
 
-interface MenuBarProps {
+export interface MenuBarProps {
   headerCollapsed?: boolean;
   viewRef: React.MutableRefObject<EditorView | null>;
   schema: any;
@@ -155,11 +155,11 @@ interface MenuBarProps {
 
 const TEXT_COLORS = ["#000000", "#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#2563eb", "#7c3aed", "#6b7280"];
 const HIGHLIGHTS = ["#fef08a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#fed7aa", "#e9d5ff"];
-const SYMBOLS = ["©", "®", "™", "§", "¶", "•", "–", "—", "…", "€", "£", "¥", "°", "±", "×", "÷", "≈", "≠", "≤", "≥", "→", "←", "↑", "↓", "✓", "★"];
-const ZOOM_LEVELS = [50, 75, 90, 100, 110, 125, 150];
-const PAGE_NUMBER_POSITIONS = ["off", "bottom", "top"] as const;
-const PAGE_NUMBER_FORMATS = ["plain", "of"] as const;
-const LINE_SPACINGS: Array<{ key: "single" | "num" | "double" | "reset"; num?: string; value: number | null }> = [
+export const SYMBOLS = ["©", "®", "™", "§", "¶", "•", "–", "—", "…", "€", "£", "¥", "°", "±", "×", "÷", "≈", "≠", "≤", "≥", "→", "←", "↑", "↓", "✓", "★"];
+export const ZOOM_LEVELS = [50, 75, 90, 100, 110, 125, 150];
+export const PAGE_NUMBER_POSITIONS = ["off", "bottom", "top"] as const;
+export const PAGE_NUMBER_FORMATS = ["plain", "of"] as const;
+export const LINE_SPACINGS: Array<{ key: "single" | "num" | "double" | "reset"; num?: string; value: number | null }> = [
   { key: "single", value: 1 },
   { key: "num", num: "1.15", value: 1.15 },
   { key: "num", num: "1.5", value: 1.5 },
@@ -219,7 +219,7 @@ function HomeBtn({ onClick, label }: { onClick: () => void; label: string }) {
   );
 }
 
-const SPELL_LANGS: Array<{ value: string; label: string }> = [
+export const SPELL_LANGS: Array<{ value: string; label: string }> = [
   { value: "auto", label: "" }, // filled from the dictionary at render time
   { value: "en", label: "English" },
   { value: "ar", label: "العربية" },
