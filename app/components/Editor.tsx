@@ -2380,6 +2380,8 @@ export default function Editor({
           absoluteUrls: !!host.embed,
           // Standalone, the vector renderer is opt-in from devtools (localStorage) until it is the default.
           renderer: host.embed?.features?.vectorPdf || (!host.embed && localStorage.getItem("edtr:pdf-renderer") === "vector") ? "vector" : "raster",
+          // With the devtools opt-in, say in the console why a document was made as page images.
+          onRenderer: (renderer, misses) => { if (misses.length && !host.embed) console.info(`[pdf] ${renderer}: ${misses.join("; ")}`); },
         },activeSnapshot && v && !v.isDestroyed && v.state.doc === activeSnapshot ? v : undefined), `${safe}.pdf`);
       } else if (fmt === "md") {
         downloadBlob(new Blob([docToMarkdown(doc)], { type: "text/markdown" }), `${safe}.md`);
