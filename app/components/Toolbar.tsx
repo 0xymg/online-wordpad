@@ -417,12 +417,21 @@ function Toolbar({
   useLayoutEffect(() => {
     const row = rowRef.current;
     if (!row) return;
+    // A separator shows only between two groups on the same line. One left alone on a line
+    // (after a group as wide as the row) takes no line: it is taken out of the flow.
     const mark = () => {
-      for (const sep of row.querySelectorAll<HTMLElement>("[data-edtr-sep]")) {
+      const seps = [...row.querySelectorAll<HTMLElement>("[data-edtr-sep]")];
+      for (const sep of seps) sep.style.display = "";
+      const states = seps.map((sep) => {
         const before = sep.previousElementSibling as HTMLElement | null, after = sep.nextElementSibling as HTMLElement | null;
         const inline = !!before && !!after && before.offsetTop + before.offsetHeight > after.offsetTop && sep.offsetTop >= before.offsetTop && sep.offsetTop < before.offsetTop + before.offsetHeight;
-        sep.style.visibility = inline ? "" : "hidden";
-      }
+        const alone = !!before && sep.offsetTop >= before.offsetTop + before.offsetHeight && (!after || after.offsetTop >= sep.offsetTop + sep.offsetHeight);
+        return { inline, alone };
+      });
+      seps.forEach((sep, i) => {
+        sep.style.visibility = states[i].inline ? "" : "hidden";
+        sep.style.display = states[i].alone ? "none" : "";
+      });
     };
     mark();
     const observer = new ResizeObserver(mark);
