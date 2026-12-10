@@ -27,8 +27,7 @@ import {
   LINE_SPACINGS, PAGE_NUMBER_FORMATS, PAGE_NUMBER_POSITIONS, SPELL_LANGS, SYMBOLS, ZOOM_LEVELS, type MenuBarProps,
 } from "./MenuBar";
 
-export type RibbonTab = "file" | "home" | "insert" | "layout" | "view";
-export const RIBBON_TABS: readonly RibbonTab[] = ["file", "home", "insert", "layout", "view"];
+import type { RibbonTab } from "./ribbon-tabs";
 
 export type RibbonPanelProps = Pick<MenuBarProps,
   | "viewRef" | "onShowHome" | "onOpenFile" | "onSave" | "onShowVersions" | "onRenameDoc" | "onExport" | "onPrint"
