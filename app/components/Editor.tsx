@@ -1422,6 +1422,9 @@ export default function Editor({
     onAfterPrint: () => printRef.current?.replaceChildren(),
     onPrintError: () => { printRef.current?.replaceChildren(); toast.error(tRef.current.toast.printFailed); },
   });
+  // A new function each render (its options are closures): callbacks reach it through this ref.
+  const handlePrintRef = useRef(handlePrint);
+  useEffect(() => { handlePrintRef.current = handlePrint; });
   const [slashMenu, setSlashMenu] = useState<SlashMenuState | null>(null);
   const [imageLayoutOpen, setImageLayoutOpen] = useState(false);
   const [textBoxDialogOpen, setTextBoxDialogOpen] = useState(false);
@@ -2389,7 +2392,7 @@ export default function Editor({
           if (!(error && typeof error === "object" && "code" in error && error.code === "pdf-print-only")) throw error;
           // Print lays out the open document: offer it only while that is the one asked for.
           const open = file.id === activeIdRef.current;
-          toast(tRef.current.toast.pdfNeedsPrint, { duration: 10000, action: open ? { label: tRef.current.file.print, onClick: () => handlePrint() } : undefined });
+          toast(tRef.current.toast.pdfNeedsPrint, { duration: 10000, action: open ? { label: tRef.current.file.print, onClick: () => handlePrintRef.current() } : undefined });
           return null;
         });
         if (!made) return;
@@ -2401,7 +2404,7 @@ export default function Editor({
       }
     }
     toast.success(t.toast.downloaded(`${safe}.${fmt}`));
-  }, [host, pageOrientation, pageMarginCm, printHeaderFooter, pageNumbers, pageNumberFormat, vectorPdf, rasterPdf, handlePrint]);
+  }, [host, pageOrientation, pageMarginCm, printHeaderFooter, pageNumbers, pageNumberFormat, vectorPdf, rasterPdf]);
 
   // Export the document currently open in the editor (used by the File menu).
   const pdfExportBusy = useRef(false);
