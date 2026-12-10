@@ -14,7 +14,6 @@
  * edge hidden) treats them like the Home groups.
  */
 import { useRef, type ReactNode } from "react";
-import type { EditorView } from "prosemirror-view";
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -66,11 +65,8 @@ function Cmd({ label, onClick, pressed }: { label: string; onClick: () => void; 
   );
 }
 
-/** A menu of choices under a text button with a caret. Closing it returns the focus to the
- *  editor, unless the chosen item opened a dialog (`dialog`). */
-function Drop({ label, viewRef, dialog, children }: {
-  label: string; viewRef: React.MutableRefObject<EditorView | null>; dialog: React.MutableRefObject<boolean>; children: ReactNode;
-}) {
+/** A menu of choices under a text button with a caret; `onClosed` decides where the focus goes. */
+function Drop({ label, onClosed, children }: { label: string; onClosed: (event: Event) => void; children: ReactNode }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -81,11 +77,7 @@ function Drop({ label, viewRef, dialog, children }: {
       <DropdownMenuContent
         align="start"
         className="max-h-[min(70dvh,480px)] overflow-y-auto"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          if (dialog.current) { dialog.current = false; return; }
-          viewRef.current?.focus();
-        }}
+        onCloseAutoFocus={onClosed}
       >
         {children}
       </DropdownMenuContent>
@@ -96,9 +88,15 @@ function Drop({ label, viewRef, dialog, children }: {
 export default function RibbonPanel(p: RibbonPanelProps) {
   const t = useT();
   const { locale } = useLocale();
+  // Closing a menu returns the focus to the editor, unless the chosen item opened a dialog
   const dialog = useRef(false);
   const toDialog = (fn: () => void) => () => { dialog.current = true; fn(); };
-  const drop = (label: string, children: ReactNode) => <Drop label={label} viewRef={p.viewRef} dialog={dialog}>{children}</Drop>;
+  const onClosed = (event: Event) => {
+    event.preventDefault();
+    if (dialog.current) { dialog.current = false; return; }
+    p.viewRef.current?.focus();
+  };
+  const drop = (label: string, children: ReactNode) => <Drop label={label} onClosed={onClosed}>{children}</Drop>;
   const section = sectionLabels(locale);
 
   if (p.tab === "file") return (
