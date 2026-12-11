@@ -601,7 +601,8 @@ function Toolbar({
   const row = !ribbon ? groups : ribbon.tab === "home" ? home : ribbon.tab === "insert" ? <>{insertGroup}{ribbon.panel}</> : ribbon.panel;
 
   if (singleRow) return (
-    <div className="bg-background px-2 pt-1 pb-1.5 select-none">
+    // Sheets' ribbon: the tabs on the page's ground (from md), the commands in a card
+    <div className="bg-background px-2 pt-1 pb-1.5 select-none md:bg-[var(--docs-shell-bg,var(--background))]">
       {ribbon && (
         // Sheets' tab strip: plain tabs, the selected one bold with a bar; a click keeps the
         // editor's focus, the arrow keys move along the tabs
@@ -621,7 +622,7 @@ function Toolbar({
         <div
           ref={rowRef}
           data-edtr-toolbar="row"
-          className="flex min-h-10 flex-wrap items-center gap-y-1 overflow-x-auto rounded-lg border px-1.5 py-1.5 [&_button]:rounded-md [&_[data-slot=select-trigger]]:rounded-md"
+          className="flex min-h-10 flex-wrap items-center gap-y-1 overflow-x-auto rounded-lg border border-border/80 bg-background px-1.5 py-1.5 shadow-xs dark:bg-card [&_button]:rounded-md [&_[data-slot=select-trigger]]:rounded-md"
           style={{ "--tb-ctl": "1.75rem" } as React.CSSProperties}
         >
           {row}
