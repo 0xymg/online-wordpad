@@ -138,11 +138,26 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog, onH
   const geometry = reading?.geometry, indents = reading?.indents;
   const labels = { left: t.left, center: t.center, right: t.right, decimal: t.decimal };
 
-  function dismissDrag() {
+  function dismissDrag(keepPreview = false) {
     const current = drag.current;
     drag.current = null;
     if (current?.capture.hasPointerCapture(current.pointerId)) current.capture.releasePointerCapture(current.pointerId);
-    setPreview(null);
+    if (!keepPreview) setPreview(null);
+  }
+
+  // A dropped margin keeps its preview until the ruler has measured the page with it (a few
+  // frames later), so the markers do not go back to the old margin for those frames.
+  const heldMargin = useRef<{ side: MarginSide; px: number; until: number } | null>(null);
+  function releaseHeldMargin(next: ReturnType<typeof rulerReading>) {
+    const held = heldMargin.current;
+    if (!held || !next) return;
+    const sheet = next.sheets.find(s => s.index === next.activeSheet)?.axis;
+    const measured = held.side === "left" ? next.paper.before : held.side === "right" ? next.paper.after
+      : held.side === "top" ? sheet?.before : sheet?.after;
+    if (performance.now() > held.until || (measured !== undefined && Math.abs(measured - held.px) < 1.5)) {
+      heldMargin.current = null;
+      setPreview(null);
+    }
   }
 
   useEffect(() => {
@@ -154,7 +169,9 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog, onH
         if (view.isDestroyed || !track.current || !shellRef.current) return;
         const current = drag.current;
         if (current && (!view.editable || view.state.doc !== current.state.doc || !view.state.selection.eq(current.state.selection))) dismissDrag();
-        setReading(rulerReading(view, track.current, shellRef.current));
+        const next = rulerReading(view, track.current, shellRef.current);
+        setReading(next);
+        releaseHeldMargin(next);
       });
     };
     measureRef.current = measure;
@@ -212,12 +229,16 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog, onH
       if (!current || current.pointerId !== e.pointerId) return;
       update(e);
       if (!drag.current) return;
-      dismissDrag();
       const { marker, value, remove, state } = current;
+      const holds = marker.type === "margin" && value !== marker.original;
+      dismissDrag(holds);
       try {
         if (marker.type === "margin") {
           if (value === marker.original) return;
           const tr = setPageMargins(state, { ...marker.page.margins, [marker.side]: value }, "section");
+          heldMargin.current = { side: marker.side, px: value * marker.perTwip, until: performance.now() + 500 };
+          // in case no measurement follows
+          window.setTimeout(() => { if (heldMargin.current) { heldMargin.current = null; setPreview(null); } }, 600);
           if (tr.docChanged) view.dispatch(tr);
         } else if (marker.type === "indent") {
           if (value === marker.original) return;
@@ -233,7 +254,7 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog, onH
         }
         view.focus();
         setError("");
-      } catch { setError(t.failed); }
+      } catch { heldMargin.current = null; setPreview(null); setError(t.failed); }
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && drag.current) { e.preventDefault(); e.stopPropagation(); dismissDrag(); }
@@ -243,14 +264,15 @@ export default function TabRuler({ view, tick, zoom, shellRef, onOpenDialog, onH
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", pointerCancel);
     window.addEventListener("keydown", key, true);
-    window.addEventListener("blur", dismissDrag);
+    const blur = () => dismissDrag();
+    window.addEventListener("blur", blur);
     return () => {
       dismissDrag();
       window.removeEventListener("pointermove", update);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", pointerCancel);
       window.removeEventListener("keydown", key, true);
-      window.removeEventListener("blur", dismissDrag);
+      window.removeEventListener("blur", blur);
     };
   }, [view, t.failed]);
 
