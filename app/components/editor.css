@@ -237,6 +237,42 @@
 .edtr-ruler-scale-vertical .edtr-ruler-content { inset-inline: 0; }
 .edtr-ruler-scale-vertical .edtr-ruler-tick { right: 0; bottom: auto; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 62%, transparent); }
 .edtr-ruler-scale-vertical .edtr-ruler-tick > span { top: 0; right: 8px; bottom: auto; left: auto; translate: 0 -50%; }
+/* features.rulerMargins: Word's ruler. The ticks sit in the middle: a dot each quarter, a short
+   line each half, the number each centimetre, counted outward from the margins too. The margin
+   boundaries are handles under the indent markers, which keep their own places on top. */
+.edtr-ruler[data-ruler-word] .edtr-ruler-scale { box-shadow: none; background: color-mix(in srgb, var(--muted-foreground) 16%, var(--card)); }
+.edtr-ruler[data-ruler-word] .edtr-ruler-scale:not(.edtr-ruler-scale-vertical) .edtr-ruler-tick { top: 50%; bottom: auto; translate: 0 -50%; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-tick[data-tick="quarter"] { height: 2px !important; border-left-width: 1px; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-tick[data-tick="line"] { height: 5px !important; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-tick[data-tick="number"] { height: 0 !important; border: 0; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-tick > span { bottom: auto; top: 0; translate: -50% -50%; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-scale-vertical .edtr-ruler-tick { left: 50%; right: auto; translate: -50% 0; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-scale-vertical .edtr-ruler-tick[data-tick="quarter"] { width: 2px !important; height: 0 !important; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-scale-vertical .edtr-ruler-tick[data-tick="line"] { width: 5px !important; height: 0 !important; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-scale-vertical .edtr-ruler-tick[data-tick="number"] { width: 0 !important; border: 0; }
+.edtr-ruler[data-ruler-word] .edtr-ruler-scale-vertical .edtr-ruler-tick > span { top: 0; right: auto; left: 0; translate: -50% -50%; }
+.edtr-ruler-margin, .edtr-ruler-margin-v { position: absolute; z-index: 1; touch-action: none; pointer-events: auto; }
+.edtr-ruler-margin { inset-block: 0; width: 8px; translate: -50% 0; cursor: ew-resize; }
+.edtr-ruler-margin-v { inset-inline: 0; height: 8px; translate: 0 -50%; cursor: ns-resize; }
+.edtr-ruler-margin:hover, .edtr-ruler-margin-v:hover, .edtr-ruler-margin-active { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+/* features.zoomSlider: Word's zoom slider, a thin line with a small blue knob */
+.edtr-zoom-slider {
+  --edtr-zoom-accent: #2f7bd8;
+  width: 112px;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.edtr-zoom-slider::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
+.edtr-zoom-slider::-moz-range-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
+.edtr-zoom-slider::-webkit-slider-thumb {
+  width: 12px; height: 12px; margin-top: -5px; border: 0; border-radius: 50%;
+  background: var(--edtr-zoom-accent); appearance: none;
+}
+.edtr-zoom-slider::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--edtr-zoom-accent); }
+.edtr-zoom-slider:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 @media print { .edtr-ruler, .pm-image-alignment-guides { display: none; } }
 
 /* ── A4 beyaz sayfa ── */

@@ -66,3 +66,12 @@ export function centerImageOnSheet(
   const vertical = axis(y, sheetHeight - imageHeight);
   return { x: horizontal.position, y: vertical.position, snapX: horizontal.snap, snapY: vertical.snap };
 }
+
+/** A margin within what the section accepts, on whole millimetres. */
+export function clampMargin(page:{margins:{top:number;right:number;bottom:number;left:number};width:number;height:number;minWidth:number;minHeight:number},side:"top"|"right"|"bottom"|"left",value:number){
+ const m=page.margins,mm=1440/25.4;
+ const max=side==="left"?page.width-m.right-page.minWidth:side==="right"?page.width-m.left-page.minWidth
+  :side==="top"?page.height-m.bottom-page.minHeight:page.height-m.top-page.minHeight;
+ const snapped=Math.round(Math.round(value/mm)*mm);
+ return Math.max(0,Math.min(Math.floor(max),snapped));
+}

@@ -110,6 +110,16 @@ export interface EditorEmbed {
      *  group labels: the density of a host whose other editors use a one-row ribbon. Off (the
      *  default): the two-row, labelled toolbar, centred on the page. */
     compactToolbar?: boolean;
+    /** The status bar's zoom as Word's: −, a slider (25–300 %, 100 % in the middle), +, the
+     *  percentage and Fit (the page's width to the editor's). Off: the zoom list alone. */
+    zoomSlider?: boolean;
+    /** The ruler as Word's: ticks in its middle, numbers counted from the margins, and handles
+     *  on the margin boundaries (left/right on the top ruler, top/bottom on the caret's page's
+     *  side ruler) that set the caret's section's page margins. Off: the ruler as before. */
+    rulerMargins?: boolean;
+    /** The ruler starts hidden, as Word's, until View → Ruler; the user's saved choice still
+     *  applies. Off: the ruler shows until the user hides it. */
+    rulerHidden?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */

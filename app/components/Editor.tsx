@@ -40,7 +40,7 @@ import { paragraphStylePlugin, splitTypingBlock } from "@/lib/paragraph-style-pl
 import { printPageStyle } from "@/lib/print-style";
 import { updateRunningNumbering } from "@/lib/running-content";
 import { wrapDocumentHtml, type DocumentLayout } from "@/lib/document-layout";
-import { useEffect, useRef, useCallback, useMemo, useState, useSyncExternalStore, lazy, Suspense, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState, useSyncExternalStore, lazy, Suspense, type CSSProperties } from "react";
 import { useReactToPrint } from "react-to-print";
 import { DOMSerializer, Node as PMNode } from "prosemirror-model";
 import { EditorState, Transaction, AllSelection, TextSelection, NodeSelection } from "prosemirror-state";
@@ -72,6 +72,7 @@ import { insertTextBox } from "@/lib/text-box";
 import { createTextBoxNodeView } from "@/lib/text-box-node-view";
 import Toolbar from "./Toolbar";
 import type { RibbonTab } from "./ribbon-tabs";
+import ZoomControl, { fitZoom } from "./ZoomControl";
 // The tabs' panels load only in a host that turns them on (features.compactToolbar). Once
 // fetched (on mount) they render directly: React.lazy alone would leave a tab empty for a
 // moment at its first click, even with the module there.
@@ -1186,7 +1187,8 @@ export default function Editor({
   const [paperBgColor, setPaperBgColor] = useState(DEFAULT_EDITOR_BG);
   const [docTitle, setDocTitle] = useState("Untitled document");
   const [showToolbar, setShowToolbar] = useState(true);
-  const [showRuler, setShowRuler] = useState(true);
+  // features.rulerHidden: no ruler until View → Ruler, as Word; a saved preference still wins
+  const [showRuler, setShowRuler] = useState(() => embed?.features?.rulerHidden !== true);
   const [showSectionMarkers, setShowSectionMarkers] = useState(true);
   const [ownDark, setIsDark] = useState(false);
   const isDark = embed ? hostTheme === "dark" : ownDark;
@@ -1392,6 +1394,44 @@ export default function Editor({
     "--page-h": `${pageHeightPx}px`,
     zoom: zoomPercent / 100,
   } as CSSProperties;
+
+  // features.zoomSlider: Word's zoom in the status bar. A zoom change keeps the point at the
+  // middle of the editor's view where it was (the share of the scroll height above it).
+  const zoomSlider = embed?.features?.zoomSlider === true;
+  const zoomAnchor = useRef<number | null>(null);
+  const applyZoom = useCallback((zoom: number) => {
+    const shell = editorShellRef.current;
+    if (zoomSlider && shell && shell.scrollHeight > 0) zoomAnchor.current = (shell.scrollTop + shell.clientHeight / 2) / shell.scrollHeight;
+    setZoomPercent(zoom);
+  }, [zoomSlider]);
+  useLayoutEffect(() => {
+    const shell = editorShellRef.current, anchor = zoomAnchor.current;
+    zoomAnchor.current = null;
+    if (anchor === null || !shell) return;
+    shell.scrollTop = anchor * shell.scrollHeight - shell.clientHeight / 2;
+  }, [zoomPercent]);
+  // Fit: the page's width to the editor's, with 16 px of the shell's ground on each side
+  const fitPageWidth = useCallback(() => {
+    const shell = editorShellRef.current;
+    if (shell) applyZoom(fitZoom(shell.clientWidth - 32, pageWidthPx));
+    viewRef.current?.focus();
+  }, [applyZoom, pageWidthPx]);
+  const zoomList = (
+              <Select value={String(zoomPercent)} onValueChange={(v) => applyZoom(Number(v))}>
+                <SelectTrigger size="sm" aria-label={t.status.zoom} className="h-7! w-[76px] px-2 py-0 text-[11px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {/* A zoom restored from preferences may not be one of the presets. */}
+                  {!ZOOM_PRESETS.includes(zoomPercent) && (
+                    <SelectItem value={String(zoomPercent)} className="text-xs">{zoomPercent}%</SelectItem>
+                  )}
+                  {ZOOM_PRESETS.map((z) => (
+                    <SelectItem key={z} value={String(z)} className="text-xs">{z}%</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+  );
 
   const [activeMargins,setActiveMargins]=useState<PageMargins>({top:1440,bottom:1440,left:1440,right:1440});
   useEffect(()=>{const v=viewRef.current;if(!v)return;const next=requestedMargins(v.state.doc,activeSection(v.state));setActiveMargins(previous=>Object.keys(next).every(key=>next[key as keyof PageMargins]===previous[key as keyof PageMargins])?previous:next);},[tick,documentLayout]);
@@ -3575,9 +3615,12 @@ export default function Editor({
   // Small screens: fit the A4 page to the viewport once on load
   useEffect(() => {
     if (window.innerWidth < 834) {
-      setZoomPercent(Math.max(50, Math.floor(((window.innerWidth - 16) / 794) * 100)));
+      // with the zoom slider: Fit's rule, on the editor's own width
+      const shell = editorShellRef.current;
+      if (zoomSlider && shell) setZoomPercent(fitZoom(shell.clientWidth - 16, 794));
+      else setZoomPercent(Math.max(50, Math.floor(((window.innerWidth - 16) / 794) * 100)));
     }
-  }, []);
+  }, [zoomSlider]);
 
   // Frame-anchored overlays: the viewport on wordpad.info, the editor's root in embed mode.
   const overlay = embed ? "absolute" : "fixed";
@@ -3666,7 +3709,7 @@ export default function Editor({
         onLineSpacing={setLineSpacing}
         onClearFormatting={clearFormatting}
         zoomPercent={zoomPercent}
-        onZoomChange={setZoomPercent}
+        onZoomChange={applyZoom}
         showToolbar={showToolbar}
         onToggleToolbar={toggleToolbar}
         showImageLayers={imageLayersState !== null}
@@ -3749,7 +3792,7 @@ export default function Editor({
               marginPreset={presetMargin} onMarginPreset={changeMarginPreset} onCustomMargins={showMargins} onSectionLayout={showSectionLayout}
               pageNumbers={pageNumbers} onPageNumbersChange={changePageNumbers} pageNumberFormat={pageNumberFormat} onPageNumberFormatChange={changePageNumberFormat}
               onLineSpacing={setLineSpacing} onParagraph={showParagraph}
-              zoomPercent={zoomPercent} onZoomChange={setZoomPercent} showRuler={showRuler} onToggleRuler={toggleRuler}
+              zoomPercent={zoomPercent} onZoomChange={applyZoom} showRuler={showRuler} onToggleRuler={toggleRuler}
               showSectionMarkers={showSectionMarkers} onToggleSectionMarkers={() => setShowSectionMarkers(value => !value)}
               showImageLayers={imageLayersState !== null} onToggleImageLayers={toggleImageLayers}
               spellcheckOn={spellcheckOn} onToggleSpellcheck={toggleSpellcheck} spellLang={spellLang} onSpellLangChange={changeSpellLang}
@@ -3773,7 +3816,8 @@ export default function Editor({
         data-rulers-visible={showRuler && !focusMode ? "true" : undefined} data-document-loading={initialLoading ? "true" : undefined}>
       {showRuler && !focusMode && (initialLoading ? <div className="edtr-ruler" aria-hidden="true" /> : (
         <Suspense fallback={<div className="edtr-ruler" aria-hidden="true" />}>
-          <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} onHide={toggleRuler} />
+          <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} onHide={toggleRuler}
+            margins={embed?.features?.rulerMargins === true} />
         </Suspense>
       ))}
       {/* The default paper colour is the theme's (--docs-shell-bg); only a colour the user
@@ -4194,23 +4238,16 @@ export default function Editor({
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="text-muted-foreground">{t.status.zoom}</span>
-              <Select value={String(zoomPercent)} onValueChange={(v) => setZoomPercent(Number(v))}>
-                <SelectTrigger size="sm" aria-label={t.status.zoom} className="h-7! w-[76px] px-2 py-0 text-[11px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {/* A zoom restored from preferences may not be one of the presets. */}
-                  {!ZOOM_PRESETS.includes(zoomPercent) && (
-                    <SelectItem value={String(zoomPercent)} className="text-xs">{zoomPercent}%</SelectItem>
-                  )}
-                  {ZOOM_PRESETS.map((z) => (
-                    <SelectItem key={z} value={String(z)} className="text-xs">{z}%</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {zoomSlider ? (
+              <ZoomControl zoom={zoomPercent} onZoom={applyZoom} onFit={fitPageWidth} onDone={() => viewRef.current?.focus()}
+                labels={{ zoom: t.status.zoom, zoomOut: t.status.zoomOut, zoomIn: t.status.zoomIn, fit: t.status.fit, fitWidth: t.status.fitWidth }}
+                readout={zoomList} />
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <span className="text-muted-foreground">{t.status.zoom}</span>
+                {zoomList}
+              </div>
+            )}
             <div className="flex items-center gap-1.5 max-[799px]:hidden">
               <span className="text-muted-foreground">{t.status.pageMargin}</span>
               <Select value={presetMargin || "custom"} onValueChange={v=>{if(v==="configure")showMargins();else changeMarginPreset(v);}}>
