@@ -71,6 +71,13 @@ import "./text-box.css";
 import { insertTextBox } from "@/lib/text-box";
 import { createTextBoxNodeView } from "@/lib/text-box-node-view";
 import Toolbar from "./Toolbar";
+import type { RibbonTab } from "./ribbon-tabs";
+// The tabs' panels load only in a host that turns them on (features.compactToolbar). Once
+// fetched (on mount) they render directly: React.lazy alone would leave a tab empty for a
+// moment at its first click, even with the module there.
+let ribbonPanelLoaded: typeof import("./RibbonPanels").default | null = null;
+const loadRibbonPanel = () => import("./RibbonPanels").then((m) => { ribbonPanelLoaded = m.default; return m; });
+const LazyRibbonPanel = lazy(loadRibbonPanel);
 import TableContextMenu from "./TableContextMenu";
 import {
   paginationPlugin, paginationKey, remeasurePagination, COLUMN_LAYOUT_STATUS_EVENT,
@@ -1129,6 +1136,12 @@ export default function Editor({
   // navigation, theme, language and the document list. Fixed for the editor's lifetime.
   const embed = host.embed;
   const canImport = embed?.features?.import !== false;
+  // features.compactToolbar: one row under tabs (Toolbar's `ribbon`); the tab is not kept
+  const compactToolbar = embed?.features?.compactToolbar === true;
+  const [ribbonTab, setRibbonTab] = useState<RibbonTab>("home");
+  const RibbonPanelView = ribbonPanelLoaded ?? LazyRibbonPanel;
+  // fetched with the editor, so the first tab other than Home opens at once
+  useEffect(() => { if (compactToolbar) void loadRibbonPanel(); }, [compactToolbar]);
   const canExport = embed?.features?.export !== false;
   const vectorPdf = !!embed?.features?.vectorPdf, rasterPdf = embed?.features?.rasterPdf !== false;
   const canExportPdf = embed?.features?.exportPdf !== false && (rasterPdf || vectorPdf);
@@ -3720,6 +3733,30 @@ export default function Editor({
           onImageAdd={handleImageAdd}
           tick={tick}
           compact={chromeCollapsed}
+          singleRow={compactToolbar}
+          ribbon={compactToolbar ? {
+            tab: ribbonTab,
+            onTab: setRibbonTab,
+            // The menus' handlers and switches (see <MenuBar> above), for the tabs other than Home
+            panel: ribbonTab === "home" ? null : <Suspense fallback={null}><RibbonPanelView tab={ribbonTab}
+              viewRef={viewRef} onShowHome={showHome} onOpenFile={openFileDialog} onSave={saveNow}
+              onShowVersions={hostVersions ? openHostVersions : openVersions} onRenameDoc={renameActiveDoc}
+              onExport={exportActive} onPrint={handlePrint} printHeaderFooter={printHeaderFooter}
+              onTogglePrintHeaderFooter={togglePrintHeaderFooter} onDeleteDoc={deleteActiveDoc}
+              onImageUrlAdd={keepRemoteImages ? handleImageUrlAdd : undefined} onInsertTextBox={handleInsertTextBox}
+              onHeaderFooter={showRunningEditor} onInsertTOC={insertTOC} onInsertSymbol={handleInsertText} onInsertDate={handleInsertDate}
+              pageOrientation={pageOrientation} onPageOrientationChange={changePageOrientation}
+              marginPreset={presetMargin} onMarginPreset={changeMarginPreset} onCustomMargins={showMargins} onSectionLayout={showSectionLayout}
+              pageNumbers={pageNumbers} onPageNumbersChange={changePageNumbers} pageNumberFormat={pageNumberFormat} onPageNumberFormatChange={changePageNumberFormat}
+              onLineSpacing={setLineSpacing} onParagraph={showParagraph}
+              zoomPercent={zoomPercent} onZoomChange={setZoomPercent} showRuler={showRuler} onToggleRuler={toggleRuler}
+              showSectionMarkers={showSectionMarkers} onToggleSectionMarkers={() => setShowSectionMarkers(value => !value)}
+              showImageLayers={imageLayersState !== null} onToggleImageLayers={toggleImageLayers}
+              spellcheckOn={spellcheckOn} onToggleSpellcheck={toggleSpellcheck} spellLang={spellLang} onSpellLangChange={changeSpellLang}
+              focusMode={focusMode} onToggleFocusMode={toggleFocusMode} readingAloud={readingAloud} onToggleReadAloud={toggleReadAloud}
+              canImport={canImport} canExport={canExport} canExportPdf={canExportPdf} canVersions={canVersions}
+            /></Suspense>,
+          } : undefined}
           nativeEmoji={embed?.features?.emojiImages === false}
         />
       )}
