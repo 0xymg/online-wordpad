@@ -135,6 +135,7 @@ const host: EditorHost = {
       ...(params.get("hostStatus") ? { saveStatus: false } : {}),
       ...(params.get("toolbar") === "compact" ? { compactToolbar: true } : {}),
     ...(params.get("zoom") === "slider" ? { zoomSlider: true } : {}),
+    ...(params.get("ruler") === "word" ? { rulerMargins: true } : {}),
     },
   },
 };

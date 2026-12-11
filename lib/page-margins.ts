@@ -25,3 +25,21 @@ export function requestedMargins(doc:PMNode,index:number):PageMargins {
 export function setPageMargins(state:EditorState,margins:PageMargins,scope:"section"|"all"):Transaction{
  return setSectionGeometry(state,{margins:{...margins}},scope);
 }
+export type MarginSide=keyof PageMargins;
+/** The caret's section as the ruler's margin handles see it: its margins, its paper and the
+ *  least width its text must keep (720 twips per column and the gaps, as setSectionLayout asks). */
+export function rulerPage(state:EditorState){
+ const index=activeSection(state),section=documentSections(state.doc)[index];
+ const margins=requestedMargins(state.doc,index),width=section?.geometry.width??11906,height=section?.geometry.height??16838;
+ const columns=section?.columns,minWidth=columns&&columns.kind==="equal"?columns.count*720+(columns.count-1)*columns.space:720;
+ return {margins,width,height,minWidth:Math.max(720,minWidth),minHeight:720};
+}
+export type RulerPage=ReturnType<typeof rulerPage>;
+/** A margin within what the section accepts, on whole millimetres. */
+export function clampMargin(page:RulerPage,side:MarginSide,value:number){
+ const m=page.margins,mm=1440/25.4;
+ const max=side==="left"?page.width-m.right-page.minWidth:side==="right"?page.width-m.left-page.minWidth
+  :side==="top"?page.height-m.bottom-page.minHeight:page.height-m.top-page.minHeight;
+ const snapped=Math.round(Math.round(value/mm)*mm);
+ return Math.max(0,Math.min(Math.floor(max),snapped));
+}

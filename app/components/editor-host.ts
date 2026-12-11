@@ -113,6 +113,10 @@ export interface EditorEmbed {
     /** The status bar's zoom as Word's: −, a slider (25–300 %, 100 % in the middle), +, the
      *  percentage and Fit (the page's width to the editor's). Off: the zoom list alone. */
     zoomSlider?: boolean;
+    /** The ruler as Word's: ticks in its middle, numbers counted from the margins, and handles
+     *  on the margin boundaries (left/right on the top ruler, top/bottom on the caret's page's
+     *  side ruler) that set the caret's section's page margins. Off: the ruler as before. */
+    rulerMargins?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */

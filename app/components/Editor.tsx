@@ -3815,7 +3815,8 @@ export default function Editor({
         data-rulers-visible={showRuler && !focusMode ? "true" : undefined} data-document-loading={initialLoading ? "true" : undefined}>
       {showRuler && !focusMode && (initialLoading ? <div className="edtr-ruler" aria-hidden="true" /> : (
         <Suspense fallback={<div className="edtr-ruler" aria-hidden="true" />}>
-          <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} onHide={toggleRuler} />
+          <TabRuler view={viewRef.current} tick={tick} zoom={zoomPercent} shellRef={editorShellRef} onOpenDialog={showTabs} onHide={toggleRuler}
+            margins={embed?.features?.rulerMargins === true} />
         </Suspense>
       ))}
       {/* The default paper colour is the theme's (--docs-shell-bg); only a colour the user
