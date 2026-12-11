@@ -110,6 +110,9 @@ export interface EditorEmbed {
      *  group labels: the density of a host whose other editors use a one-row ribbon. Off (the
      *  default): the two-row, labelled toolbar, centred on the page. */
     compactToolbar?: boolean;
+    /** The status bar's zoom as Word's: −, a slider (25–300 %, 100 % in the middle), +, the
+     *  percentage and Fit (the page's width to the editor's). Off: the zoom list alone. */
+    zoomSlider?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */

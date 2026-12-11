@@ -134,6 +134,7 @@ const host: EditorHost = {
       ...(params.get("pdf") === "print" ? { export: true, exportPdf: true, vectorPdf: true, rasterPdf: false } : {}),
       ...(params.get("hostStatus") ? { saveStatus: false } : {}),
       ...(params.get("toolbar") === "compact" ? { compactToolbar: true } : {}),
+    ...(params.get("zoom") === "slider" ? { zoomSlider: true } : {}),
     },
   },
 };

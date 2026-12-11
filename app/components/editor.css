@@ -237,6 +237,24 @@
 .edtr-ruler-scale-vertical .edtr-ruler-content { inset-inline: 0; }
 .edtr-ruler-scale-vertical .edtr-ruler-tick { right: 0; bottom: auto; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 62%, transparent); }
 .edtr-ruler-scale-vertical .edtr-ruler-tick > span { top: 0; right: 8px; bottom: auto; left: auto; translate: 0 -50%; }
+/* features.zoomSlider: Word's zoom slider, a thin line with a small blue knob */
+.edtr-zoom-slider {
+  --edtr-zoom-accent: #2f7bd8;
+  width: 112px;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.edtr-zoom-slider::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
+.edtr-zoom-slider::-moz-range-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
+.edtr-zoom-slider::-webkit-slider-thumb {
+  width: 12px; height: 12px; margin-top: -5px; border: 0; border-radius: 50%;
+  background: var(--edtr-zoom-accent); appearance: none;
+}
+.edtr-zoom-slider::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--edtr-zoom-accent); }
+.edtr-zoom-slider:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 @media print { .edtr-ruler, .pm-image-alignment-guides { display: none; } }
 
 /* ── A4 beyaz sayfa ── */
