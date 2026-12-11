@@ -133,6 +133,8 @@ const SingleRow = createContext(false);
 
 /* ── Row: a horizontal line of buttons inside a group ───────────────────── */
 function Row({ children, between }: { children: React.ReactNode; between?: boolean }) {
+  // One row: no box either, the row's items are the bar's
+  if (useContext(SingleRow)) return <div data-edtr-contents className="contents">{children}</div>;
   return <div className={`flex items-center gap-0.5${between ? " justify-between" : ""}`}>{children}</div>;
 }
 
@@ -141,7 +143,8 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   // One row: the group's rows side by side; its name goes to assistive tech
   // (every control keeps its own tooltip).
   // A group too wide for the bar on its own lets its rows wrap too.
-  if (useContext(SingleRow)) return <div role="group" aria-label={label} data-edtr-group className="flex flex-wrap items-center gap-0.5 min-w-0 max-w-full">{children}</div>;
+  // A group lends its items to the row (display: contents): they wrap one by one, each line full
+  if (useContext(SingleRow)) return <div role="group" aria-label={label} data-edtr-group data-edtr-contents className="contents">{children}</div>;
   return (
     <div className="flex flex-col justify-between shrink-0 self-stretch">
       <div className="flex flex-col gap-0.5">{children}</div>
@@ -418,12 +421,17 @@ function Toolbar({
     const row = rowRef.current;
     if (!row) return;
     // A separator shows only between two groups on the same line. One left alone on a line
-    // (after a group as wide as the row) takes no line: it is taken out of the flow.
+    // takes no line: it is taken out of the flow. The groups have no box of their own
+    // (display: contents): the neighbours are the last item before and the first after.
+    const edge = (el: Element | null, last: boolean): HTMLElement | null => {
+      while (el instanceof HTMLElement && el.hasAttribute("data-edtr-contents")) el = last ? el.lastElementChild : el.firstElementChild;
+      return el as HTMLElement | null;
+    };
     const mark = () => {
       const seps = [...row.querySelectorAll<HTMLElement>("[data-edtr-sep]")];
       for (const sep of seps) sep.style.display = "";
       const states = seps.map((sep) => {
-        const before = sep.previousElementSibling as HTMLElement | null, after = sep.nextElementSibling as HTMLElement | null;
+        const before = edge(sep.previousElementSibling, true), after = edge(sep.nextElementSibling, false);
         const inline = !!before && !!after && before.offsetTop + before.offsetHeight > after.offsetTop && sep.offsetTop >= before.offsetTop && sep.offsetTop < before.offsetTop + before.offsetHeight;
         const alone = !!before && sep.offsetTop >= before.offsetTop + before.offsetHeight && (!after || after.offsetTop >= sep.offsetTop + sep.offsetHeight);
         return { inline, alone };
@@ -622,7 +630,7 @@ function Toolbar({
         <div
           ref={rowRef}
           data-edtr-toolbar="row"
-          className="flex min-h-10 flex-wrap items-center gap-y-1 overflow-x-auto rounded-lg border border-border/80 bg-background px-1.5 py-1.5 shadow-xs dark:bg-card [&_button]:rounded-md [&_[data-slot=select-trigger]]:rounded-md"
+          className="flex min-h-10 flex-wrap items-center gap-x-0.5 gap-y-1 overflow-x-auto rounded-lg border border-border/80 bg-background px-1.5 py-1.5 shadow-xs dark:bg-card [&_button]:rounded-md [&_[data-slot=select-trigger]]:rounded-md"
           style={{ "--tb-ctl": "1.75rem" } as React.CSSProperties}
         >
           {row}

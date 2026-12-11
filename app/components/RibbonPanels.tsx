@@ -49,7 +49,8 @@ const RB = cn(
 );
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <div role="group" aria-label={label} data-edtr-group className="flex flex-wrap items-center gap-0.5 min-w-0 max-w-full">{children}</div>;
+  // display: contents, as the toolbar's groups: the items wrap one by one
+  return <div role="group" aria-label={label} data-edtr-group data-edtr-contents className="contents">{children}</div>;
 }
 function Sep() {
   return <div aria-hidden="true" data-edtr-sep className="mx-1 h-5 w-px bg-border shrink-0" />;
