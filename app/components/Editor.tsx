@@ -1187,7 +1187,8 @@ export default function Editor({
   const [paperBgColor, setPaperBgColor] = useState(DEFAULT_EDITOR_BG);
   const [docTitle, setDocTitle] = useState("Untitled document");
   const [showToolbar, setShowToolbar] = useState(true);
-  const [showRuler, setShowRuler] = useState(true);
+  // features.rulerHidden: no ruler until View → Ruler, as Word; a saved preference still wins
+  const [showRuler, setShowRuler] = useState(() => embed?.features?.rulerHidden !== true);
   const [showSectionMarkers, setShowSectionMarkers] = useState(true);
   const [ownDark, setIsDark] = useState(false);
   const isDark = embed ? hostTheme === "dark" : ownDark;

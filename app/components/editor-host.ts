@@ -117,6 +117,9 @@ export interface EditorEmbed {
      *  on the margin boundaries (left/right on the top ruler, top/bottom on the caret's page's
      *  side ruler) that set the caret's section's page margins. Off: the ruler as before. */
     rulerMargins?: boolean;
+    /** The ruler starts hidden, as Word's, until View → Ruler; the user's saved choice still
+     *  applies. Off: the ruler shows until the user hides it. */
+    rulerHidden?: boolean;
     /** Version history UI (File → Version history). */
     versionHistory?: boolean;
     /** Templates / new-document-from-template entry points. */
