@@ -35,11 +35,4 @@ export function rulerPage(state:EditorState){
  return {margins,width,height,minWidth:Math.max(720,minWidth),minHeight:720};
 }
 export type RulerPage=ReturnType<typeof rulerPage>;
-/** A margin within what the section accepts, on whole millimetres. */
-export function clampMargin(page:RulerPage,side:MarginSide,value:number){
- const m=page.margins,mm=1440/25.4;
- const max=side==="left"?page.width-m.right-page.minWidth:side==="right"?page.width-m.left-page.minWidth
-  :side==="top"?page.height-m.bottom-page.minHeight:page.height-m.top-page.minHeight;
- const snapped=Math.round(Math.round(value/mm)*mm);
- return Math.max(0,Math.min(Math.floor(max),snapped));
-}
+export { clampMargin } from "./ruler-geometry";
