@@ -2,6 +2,7 @@
 /** Native endnotes through actual upload, renderer, download and reopen. */
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path'), JSZip = require('jszip');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-notes-ui-'));
  const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -24,7 +25,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   };
   const before=await snapshot(),id=check(before); await fs.writeFile(path.join(dir,'import.json'),JSON.stringify(before,null,2));
   await page.screenshot({path:path.join(dir,'endnotes.png'),fullPage:true});
-  await page.getByRole('menuitem',{name:'File',exact:true}).click(); await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click(); await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click()]);
   const out=path.join(dir,'endnotes-roundtrip.docx'); await download.saveAs(out);
   const zip=await JSZip.loadAsync(await fs.readFile(out)), main=await zip.file('word/document.xml').async('string'), notes=await zip.file('word/endnotes.xml').async('string');
@@ -34,7 +35,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await page.waitForFunction(()=>document.querySelector('.editor-shell .ProseMirror[contenteditable=true]')?.pmViewDesc.node!==window.__noteBefore);
   await page.waitForFunction(()=>document.querySelector('.editor-shell [data-note-owner-id]'));
   assert.equal(check(await snapshot()),id);
-  await page.getByRole('menuitem',{name:'File',exact:true}).click(); await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click(); await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const [pdfDownload]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('menuitem',{name:'PDF (.pdf)',exact:true}).click()]);
   const pdfPath=path.join(dir,'endnotes.pdf'); await pdfDownload.saveAs(pdfPath);
   const {execFileSync}=require('node:child_process');

@@ -23,6 +23,7 @@ const dbUrl = process.env.DATABASE_URL
 if (dbUrl && !LOCAL.has(new URL(dbUrl).hostname)) { console.error(`refusing a non-local database (${new URL(dbUrl).hostname})`); process.exit(2) }
 
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright")
+const { edtrMenu } = require("./lib/edtr-menu.cjs")
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
 const results = []
 const errors = []
@@ -58,14 +59,14 @@ const boxHtml = `<p>Locale fixture</p><p>Anchor <span data-edtr-textbox="${JSON.
   }, boxHtml)
   await step("padStartsEnglish", async () => {
     await page.goto(`${base}/pad`); await ready(page)
-    const file = await page.getByRole("menuitem", { name: "File", exact: true }).count()
+    const file = await (await edtrMenu(page,'File')).count()
     const move = await page.locator(".pm-textbox-move").first().getAttribute("aria-label")
     return { ok: file === 1 && move === "Move text box", detail: `File menu ${file}; text box move "${move}"; html ${JSON.stringify(await html(page))}` }
   })
   await step("switchToTurkishInEditor", async () => {
     await page.getByRole("combobox", { name: "Language" }).first().click()
     await page.getByRole("option", { name: "Türkçe" }).click()
-    await page.getByRole("menuitem", { name: "Dosya", exact: true }).waitFor({ timeout: 10_000 })
+    await (await edtrMenu(page,'Dosya')).waitFor({ timeout: 10_000 })
     await page.waitForTimeout(500)
     const move = await page.locator(".pm-textbox-move").first().getAttribute("aria-label")
     const h = await html(page)
@@ -73,7 +74,7 @@ const boxHtml = `<p>Locale fixture</p><p>Anchor <span data-edtr-textbox="${JSON.
   })
   await step("reloadKeepsTurkish", async () => {
     await page.reload(); await ready(page)
-    const dosya = await page.getByRole("menuitem", { name: "Dosya", exact: true }).count()
+    const dosya = await (await edtrMenu(page,'Dosya')).count()
     const move = await page.locator(".pm-textbox-move").first().getAttribute("aria-label")
     return { ok: dosya === 1 && move === "Metin kutusunu taşı", detail: `Dosya ${dosya}; move "${move}"; html ${JSON.stringify(await html(page))}` }
   })
@@ -91,8 +92,11 @@ const boxHtml = `<p>Locale fixture</p><p>Anchor <span data-edtr-textbox="${JSON.
   await step("arToPadCarriesArabic", async () => {
     await page.goto(`${base}/pad`); await ready(page)
     const h = await html(page)
-    const fileAr = await page.getByRole("menuitem", { name: "File", exact: true }).count()
-    return { ok: h.lang === "ar" && h.dir === "rtl" && fileAr === 0 && (await cookie(context)) === "ar", detail: `${JSON.stringify(h)}; English File menu ${fileAr}; cookie ${await cookie(context)}` }
+    // The menu opens with the Arabic File entry; the English one must not be among its entries.
+    const arabicFile = await (await edtrMenu(page, "ملف")).count()
+    const fileAr = await page.getByRole("menuitem", { name: "File", exact: true }).filter({ visible: true }).count()
+    await page.keyboard.press("Escape")
+    return { ok: h.lang === "ar" && h.dir === "rtl" && arabicFile === 1 && fileAr === 0 && (await cookie(context)) === "ar", detail: `${JSON.stringify(h)}; Arabic File menu ${arabicFile}; English File menu ${fileAr}; cookie ${await cookie(context)}` }
   })
   await step("leavingArOnSwitch", async () => {
     await page.goto(`${base}/ar`); await page.waitForTimeout(2000)
@@ -120,7 +124,7 @@ if (dbUrl) {
       await ready(page)
       await page.getByRole("combobox", { name: "Language" }).first().click()
       await page.getByRole("option", { name: "Türkçe" }).click()
-      await page.getByRole("menuitem", { name: "Dosya", exact: true }).waitFor({ timeout: 10_000 })
+      await (await edtrMenu(page,'Dosya')).waitFor({ timeout: 10_000 })
       await page.waitForTimeout(3000)
       const m = (await pool.query(`select metadata from "user" where email=$1`, [email])).rows[0]?.metadata
       return { ok: r.ok() && m?.locale === "tr", detail: `metadata.locale ${m?.locale}` }
@@ -135,7 +139,7 @@ if (dbUrl) {
       const turkishStart = await page.getByText("Boş belge", { exact: true }).count()
       if (turkishStart) { await page.getByText("Boş belge", { exact: true }).click() }
       await ready(page)
-      await page.getByRole("menuitem", { name: "Dosya", exact: true }).waitFor({ timeout: 15_000 })
+      await (await edtrMenu(page,'Dosya')).waitFor({ timeout: 15_000 })
       return { ok: true, detail: `Turkish after sign-in; cookie ${await cookie(context)}; ${JSON.stringify(await html(page))}` }
     })
     await context.close()

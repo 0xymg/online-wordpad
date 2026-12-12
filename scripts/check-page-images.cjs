@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const JSZip = require('jszip');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-page-images-'));
  const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {})});
@@ -35,7 +36,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await page.keyboard.press('Meta+z');await page.waitForTimeout(250);assert.equal(await topImage(),'Navy');await page.keyboard.press('Meta+Shift+z');await page.waitForTimeout(250);assert.equal(await topImage(),'Orange');
   d=await dialog();await d.getByRole('button',{name:'Send to back',exact:true}).click();await d.getByRole('button',{name:'Apply',exact:true}).click();await page.waitForTimeout(250);assert.equal(await topImage(),'Navy');await page.keyboard.press('Meta+z');await page.waitForTimeout(250);assert.equal(await topImage(),'Orange');
   await page.screenshot({path:path.join(dir,'layers.png')});
-  async function output(format,name){await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const event=page.waitForEvent('download',{timeout:60000});await page.getByRole('menuitem',{name:format,exact:true}).click();const file=path.join(dir,name);await(await event).saveAs(file);return file;}
+  async function output(format,name){await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const event=page.waitForEvent('download',{timeout:60000});await page.getByRole('menuitem',{name:format,exact:true}).click();const file=path.join(dir,name);await(await event).saveAs(file);return file;}
   const word=await output('Word (.docx)','fixed.docx'),zip=await JSZip.loadAsync(await fs.readFile(word)),xml=await zip.file('word/document.xml').async('string');assert.equal((xml.match(/<wp:wrapNone\b/g)||[]).length,2);assert.equal((xml.match(/relativeFrom="page"/g)||[]).length,4);assert.match(xml,/<wp:posOffset>952500<\/wp:posOffset>/);assert.match(xml,/allowOverlap="1"/);
   // The print clone must omit ProseMirror's source-less editor separator images.
   await page.evaluate(()=>{window.__pdfSeparatorCount=null;const observer=new MutationObserver(()=>{const sheets=document.querySelectorAll('.edtr-print-sheet');if(!sheets.length)return;window.__pdfSeparatorCount=document.querySelectorAll('.edtr-print-sheet .ProseMirror-separator').length;observer.disconnect();});observer.observe(document.body,{childList:true,subtree:true});});

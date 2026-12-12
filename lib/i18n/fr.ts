@@ -320,6 +320,7 @@ export const fr: Dictionary = {
     home: "Accueil — documents et modèles",
     documentTitle: "Titre du document",
     renameDocument: "Renommer le document",
+    menu: "Menu",
     logIn: "Se connecter",
     logOut: "Se déconnecter",
     account: "Compte",

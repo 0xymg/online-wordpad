@@ -11,6 +11,7 @@ const JSZip = require('jszip');
 const { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType, TextRun } = require('docx');
 const { PDFDocument } = require('pdf-lib');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const count = Number(process.env.TABLE_WORD_COUNT || 40), dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-column-table-live-'));
  const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
@@ -78,7 +79,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await editor.evaluate(root => root.blur()); await page.waitForFunction(() => !document.querySelector('.editor-shell .ProseMirror')?.classList.contains('ProseMirror-focused'));
   assert.equal(await page.locator('[data-column-cell-selected="true"]').first().evaluate(el => getComputedStyle(el, '::after').content), 'none', 'cell selection paint hides on blur');
   await page.evaluate(() => window.__tableTestView.focus());
-  await page.getByRole('menuitem', { name: 'File', exact: true }).click(); await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
+  await (await edtrMenu(page,'File')).click(); await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('menuitem', { name: 'PDF (.pdf)', exact: true }).click()]);
   const output = path.join(dir, 'output.pdf'); await download.saveAs(output);
   if (process.env.TABLE_ARTIFACT_DIR) { await fs.mkdir(process.env.TABLE_ARTIFACT_DIR, { recursive: true }); await fs.copyFile(output, path.join(process.env.TABLE_ARTIFACT_DIR, 'output.pdf')); }

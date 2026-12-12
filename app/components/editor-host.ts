@@ -108,10 +108,12 @@ export interface EditorEmbed {
     rasterPdf?: boolean;
     /** The toolbar as one row of small controls (28 px), full width and left-aligned, with no
      *  group labels: the density of a host whose other editors use a one-row ribbon. Off (the
-     *  default): the two-row, labelled toolbar, centred on the page. */
+     *  default): the two-row, labelled toolbar, centred on the page. wordpad.info itself
+     *  always has the one row. */
     compactToolbar?: boolean;
     /** The status bar's zoom as Word's: −, a slider (25–300 %, 100 % in the middle), +, the
-     *  percentage and Fit (the page's width to the editor's). Off: the zoom list alone. */
+     *  percentage and Fit (the page's width to the editor's). Off: the zoom list alone.
+     *  wordpad.info itself always has it. */
     zoomSlider?: boolean;
     /** The ruler as Word's: ticks in its middle, numbers counted from the margins, and handles
      *  on the margin boundaries (left/right on the top ruler, top/bottom on the caret's page's

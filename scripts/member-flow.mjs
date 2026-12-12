@@ -52,6 +52,7 @@ const base = opt("base", process.env.BASE_URL || "http://localhost:3131").replac
 if (!LOCAL.has(new URL(base).hostname)) { console.error(`refusing a non-local server (${new URL(base).hostname})`); process.exit(2) }
 
 const { chromium, request } = require(process.env.PLAYWRIGHT_MODULE || "playwright")
+const { edtrMenu } = require("./lib/edtr-menu.cjs")
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
 const context = await browser.newContext({ viewport: { width: 1440, height: 950 } })
 const page = await context.newPage()
@@ -79,13 +80,13 @@ const ready = async () => {
 }
 const onStartScreen = () => page.getByText("Start a new document").isVisible()
 const goHome = async () => {
-  await page.getByRole("menuitem", { name: "File", exact: true }).click()
+  await (await edtrMenu(page,'File')).click()
   await page.getByRole("menuitem", { name: "Home", exact: true }).click()
   await page.getByText("Start a new document").waitFor()
   await page.waitForTimeout(800)
 }
 const openVersionHistory = async () => {
-  await page.getByRole("menuitem", { name: "File", exact: true }).click()
+  await (await edtrMenu(page,'File')).click()
   await page.getByRole("menuitem", { name: /Version history/ }).click()
   return page.getByRole("dialog")
 }
@@ -188,6 +189,39 @@ await step("preferencesSave", async () => {
   await page.waitForTimeout(3000)
   const light = await theme()
   return { ok: dark === "dark" && light === "light", detail: `theme ${dark} then ${light}` }
+})
+
+// wordpad.info keeps its menus under the ribbon's ☰ button; with the toolbar hidden the menu row
+// comes back. A member's hidden toolbar is saved and must still bring the menu row after a reload.
+await step("hiddenToolbarReload", async () => {
+  const layout = () => page.evaluate(() => ({
+    button: !!document.querySelector("[data-edtr-menu]"),
+    row: [...document.querySelectorAll("[role=menubar] [role=menuitem]")].some((e) => e.textContent === "View" && e.getClientRects().length > 0),
+    tabs: !!document.querySelector("[role=tablist]"),
+  }))
+  const toggle = async (viaRow) => {
+    await (viaRow ? page.getByRole("menuitem", { name: "View", exact: true }) : await edtrMenu(page, "View")).click()
+    await page.getByRole("menuitemcheckbox", { name: /Toolbar/ }).first().click()
+    await page.waitForTimeout(3000)
+  }
+  const stored = async () => (await q(`select metadata from "user" where id=$1`, [userId]))[0]?.metadata?.toolbar
+  const seen = []
+  let ok = true
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const start = await layout()
+    await toggle(false)
+    const off = await layout(), savedOff = await stored()
+    await page.reload(); await ready(); await page.waitForTimeout(1500)
+    const reloaded = await layout()
+    await toggle(true)
+    const on = await layout(), savedOn = await stored()
+    ok &&= start.button && !start.row && start.tabs && !off.button && off.row && !off.tabs && savedOff === false
+      && !reloaded.button && reloaded.row && !reloaded.tabs && on.button && !on.row && on.tabs && savedOn === true
+    seen.push(`${width}: ☰ ${start.button}→${off.button}→reload ${reloaded.button}→${on.button}, row after reload ${reloaded.row}, saved ${savedOff}/${savedOn}`)
+  }
+  await page.setViewportSize({ width: 1440, height: 950 })
+  return { ok, detail: seen.join("; ") }
 })
 
 await step("rename", async () => {

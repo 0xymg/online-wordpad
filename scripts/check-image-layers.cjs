@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'edtr-image-layers-'));
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -15,7 +16,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   async function load(html){const file=path.join(dir,'fixture.html');await fs.writeFile(file,html);await page.locator('.ProseMirror').fill('Import pending');await page.locator('input[type=file][accept*=".docx"]').setInputFiles(file);await page.getByRole('button',{name:'Replace document',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.ProseMirror')?.textContent.includes('FIXTURE'));await page.waitForTimeout(400);}
   const img=(index,alt,extra='')=>`<img src="${sources[index]}" alt="${alt}" data-width="160px" data-aspect-ratio="1.3333333333" ${extra}>`;
   await load(`<p>FIXTURE LAYERS</p><p>${img(0,'Orange','data-position="page" data-x="120" data-y="200" data-layer="0"')}</p><p>${img(1,'Navy','data-position="page" data-x="120" data-y="200" data-layer="1"')}</p><p>${img(0,'Flow')}FLOW ANCHOR</p>`);
-  await page.getByRole('menuitem',{name:'View',exact:true}).click();await page.getByRole('menuitemcheckbox',{name:'Layers',exact:true}).click();
+  await (await edtrMenu(page,'View')).click();await page.getByRole('menuitemcheckbox',{name:'Layers',exact:true}).click();
   const panel=page.getByRole('complementary',{name:'Layers',exact:true});await panel.waitFor();
   const row=name=>panel.getByRole('button',{name,exact:true});
   const selected=()=>page.locator('.ProseMirror .pm-image-wrapper.is-selected img').getAttribute('alt');
@@ -30,7 +31,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await page.locator('.ProseMirror>p').first().click();await page.waitForTimeout(100);assert.equal(await panel.locator('button[aria-pressed="true"]').count(),0);
   await row('Orange').click();await page.getByRole('button',{name:'Image layout',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Image layout',exact:true});await dialog.getByRole('button',{name:'Bring to front',exact:true}).click();await dialog.getByRole('button',{name:'Apply',exact:true}).click();await page.waitForTimeout(200);assert.equal(await topImage(),'Orange','dialog and panel share layer order');assert.equal(await row('Orange').getAttribute('aria-pressed'),'true');
   await page.waitForTimeout(1100);await page.reload();await page.locator('.ProseMirror img[alt="Orange"]').waitFor();const layers=await page.locator('.ProseMirror .pm-image-wrapper img').evaluateAll(images=>images.map(i=>({alt:i.alt,layer:Number(i.dataset.layer)})));assert.ok(layers.find(i=>i.alt==='Orange').layer>layers.find(i=>i.alt==='Navy').layer);
-  if(!await panel.isVisible()){await page.getByRole('menuitem',{name:'View',exact:true}).click();await page.getByRole('menuitemcheckbox',{name:'Layers',exact:true}).click();}
+  if(!await panel.isVisible()){await (await edtrMenu(page,'View')).click();await page.getByRole('menuitemcheckbox',{name:'Layers',exact:true}).click();}
   await load(`<p>FIXTURE REPLACEMENT</p><p>${img(0,'')}</p>`);assert.equal(await row('Orange').count(),0);assert.equal(await row('Navy').count(),0);await row('Image 1').click();assert.equal(await page.locator('.ProseMirror .pm-image-wrapper.is-selected').count(),1);
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(250);const box=await panel.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=391,JSON.stringify(box));assert.ok(box.height<844*.65,JSON.stringify(box));await page.screenshot({path:path.join(dir,'mobile-panel.png')});
   await page.keyboard.press('Delete');await page.waitForTimeout(150);assert.equal(await page.locator('.ProseMirror .pm-image-wrapper').count(),0);assert.equal(await panel.locator('button[aria-pressed]').count(),0);
@@ -48,7 +49,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await panel.getByRole('button',{name:'In front of text',exact:true}).click();assert.equal((await boxData('Behind box')).textPlane,'front');await back.click();assert.ok((await boxData('Behind box')).layer<await imageLayer());await page.keyboard.press('Meta+z');await page.waitForTimeout(150);await page.keyboard.press('Meta+z');await page.waitForTimeout(150);assert.equal((await boxData('Behind box')).textPlane,'behind');
   await row('Text box 3').click();assert.equal(await page.locator('.ProseMirror .pm-textbox-wrapper.is-selected').count(),1);await page.keyboard.press('Delete');assert.equal(await row('Text box 3').count(),0);await page.keyboard.press('Meta+z');await row('Text box 3').waitFor();
   // Preserve a genuine mixed image/box ordering through native Word export/import.
-  await row('Mixed image').click();await front.click();await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const wordDownload=page.waitForEvent('download');await page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click();const mixedWord=path.join(dir,'mixed-layers.docx');await(await wordDownload).saveAs(mixedWord);
+  await row('Mixed image').click();await front.click();await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const wordDownload=page.waitForEvent('download');await page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click();const mixedWord=path.join(dir,'mixed-layers.docx');await(await wordDownload).saveAs(mixedWord);
   await page.locator('input[type=file][accept*=".docx"]').setInputFiles(mixedWord);await page.getByRole('button',{name:'Replace document',exact:true}).click();await page.waitForTimeout(600);assert.ok(await page.locator('.ProseMirror .pm-image-wrapper img').first().getAttribute('data-layer').then(Number)>(await boxData('Covered box')).layer,'mixed order survives Word roundtrip');await row('Behind box').waitFor();
   assert.deepEqual(errors,[]);console.log('PASS image/textbox Layers, obscured-object selection/edit controls, mixed same-plane order, undo/redo/delete, flow guard, keyboard, shared dialog, persistence, native Word order, fallback names, empty state and mobile layout. Artifacts: '+dir);
  }finally{await browser.close();}

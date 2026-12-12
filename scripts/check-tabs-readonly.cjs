@@ -2,6 +2,7 @@
 /** Future-model source remains protected even when tab controls are invoked. */
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
  try {
@@ -14,7 +15,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const alignment = page.getByRole('combobox', { name: 'New tab alignment', exact: true }); await alignment.waitFor();
   assert.equal(await alignment.isDisabled(), true); assert.equal(await page.getByRole('button', { name: 'Open tab stops', exact: true }).isDisabled(), true);
   const track = page.locator('[data-tab-ruler-track]'), box = await track.boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); assert.equal(await editor.innerHTML(), before);
-  await page.getByRole('menuitem', { name: 'Format', exact: true }).click(); await page.getByRole('menuitem', { name: 'Tab stops…', exact: true }).click(); const dialog = page.getByRole('dialog', { name: 'Tab stops', exact: true });
+  await (await edtrMenu(page,'Format')).click(); await page.getByRole('menuitem', { name: 'Tab stops…', exact: true }).click(); const dialog = page.getByRole('dialog', { name: 'Tab stops', exact: true });
   assert.equal(await dialog.getByLabel('Position (cm)').isDisabled(), true); assert.equal(await dialog.getByRole('button', { name: 'Apply', exact: true }).isDisabled(), true); assert.equal(await dialog.getByText('This document is read-only.', { exact: true }).count(), 1);
   // A synthetic submit also reaches the guard without writing to the view.
   await dialog.locator('form').dispatchEvent('submit'); assert.equal(await editor.innerHTML(), before); await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();

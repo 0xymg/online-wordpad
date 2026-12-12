@@ -4,6 +4,7 @@
  * Chunk content matching handles Turbopack's coalesced development names. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),JSZip=require('jszip');
 const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})}),dir=await fs.mkdtemp(path.join(os.tmpdir(),'edtr-note-snapshot-'));let release;const barrier=new Promise(resolve=>release=resolve);
  try{
@@ -18,7 +19,7 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    await route.fulfill({response,body});
   });
   await page.goto((process.env.BASE_URL||'http://localhost:3120')+'/pad');const editor=page.locator('.editor-shell .ProseMirror[contenteditable=true]');await editor.getByText('FILE_A_SOURCE',{exact:false}).waitFor();await page.locator('.editor-shell > div[aria-hidden=true]').waitFor({state:'hidden'});await editor.locator('[data-note-owner-id]').waitFor();
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();started=true;const downloaded=page.waitForEvent('download',{timeout:45000});await page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();started=true;const downloaded=page.waitForEvent('download',{timeout:45000});await page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click();
   let timer;try{await Promise.race([exporterHeld,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Exporter module was not intercepted; no race assertion was made')),15000)})]);}finally{clearTimeout(timer);}
   await editor.evaluate(root=>{
    let fiber;for(let el=root;el&&!fiber;el=el.parentElement){const key=Object.keys(el).find(key=>key.startsWith('__reactFiber$'));if(key)fiber=el[key];}if(!fiber)throw Error('React root missing');while(fiber.return)fiber=fiber.return;

@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 
 (async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-column-page-artwork-'));
@@ -51,7 +52,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       assert.ok(Math.abs(position.x - x) < 1 && Math.abs(position.y - y) < 1 && position.hit, JSON.stringify(position));
       await sheets.nth(index).screenshot({ path: path.join(dir, `page-${index + 1}.png`) });
     }
-    await page.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await (await edtrMenu(page,'File')).click();
     await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('menuitem', { name: 'PDF (.pdf)', exact: true }).click()]);
     await download.saveAs(path.join(dir, 'edges.pdf'));

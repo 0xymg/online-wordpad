@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const JSZip = require('jszip');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'edtr-column-native-'));
@@ -23,7 +24,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await page.waitForFunction(()=>document.querySelector('.editor-shell .ProseMirror[contenteditable="true"]')?.textContent.includes('COLUMN'));
   const count=await editor.locator('br[data-edtr-column-break]').count();
   assert.equal(count,expected.breaks.filter(x=>x==='column').length,'imported column break atoms');
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();
+  await (await edtrMenu(page,'File')).click();
   await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click()]);
   const outputPath=path.join(dir,'output.docx');await download.saveAs(outputPath);

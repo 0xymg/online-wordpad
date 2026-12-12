@@ -366,7 +366,9 @@ export default function ToolbarPreview() {
   const items = slash ? filterCommands(slash.query, t) : [];
 
   return (
-    <div>
+    // The hero's toolbar stays one row: what doesn't fit wraps into a clipped second line, so the
+    // row ends on a whole icon instead of leaving a lone one below or cutting one in half
+    <div className="[&_[data-edtr-toolbar=row]]:max-h-[2.625rem] [&_[data-edtr-toolbar=row]]:overflow-clip">
       <Toolbar
         viewRef={viewRef}
         schema={mySchema}
@@ -375,6 +377,8 @@ export default function ToolbarPreview() {
         onLinkAdd={() => {}}
         onImageAdd={() => {}}
         tick={tick}
+        // /pad's one-row toolbar (its tabs need the editor's menus, which the hero has not)
+        singleRow
       />
       <div className="flex justify-center bg-gray-100 px-6 py-8">
         <div

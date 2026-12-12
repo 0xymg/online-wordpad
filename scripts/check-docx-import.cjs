@@ -9,6 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 const JSZip = require("jszip");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 const {
   Document,
   Packer,
@@ -302,7 +303,7 @@ async function fixture(dir) {
     await page.locator(".ProseMirror").waitFor();
     async function open(file, expected) {
       await page.locator(".ProseMirror").fill("Import pending");
-      await page.getByRole("menuitem", { name: "File", exact: true }).click();
+      await (await edtrMenu(page,'File')).click();
       const chooser = page.waitForEvent("filechooser");
       await page.getByRole("menuitem", { name: /^Open…/ }).click();
       await (await chooser).setFiles(file);
@@ -317,7 +318,7 @@ async function fixture(dir) {
       await page.getByRole("alertdialog").waitFor({ state: "hidden" });
     }
     async function downloadDocx(name) {
-      await page.getByRole("menuitem", { name: "File", exact: true }).click();
+      await (await edtrMenu(page,'File')).click();
       await page.getByRole("menuitem", { name: "Export", exact: true }).hover();
       const event = page.waitForEvent("download");
       await page.getByRole("menuitem", { name: "Word (.docx)", exact: true }).click();
@@ -472,7 +473,7 @@ async function fixture(dir) {
     assert.equal(await page.locator(".pm-page").evaluate(el => getComputedStyle(el).paddingLeft), "120px");
     // Download and inspect OOXML to prove formatting survives editing/export,
     // rather than being a temporary visual overlay outside the document model.
-    await page.getByRole("menuitem", { name: "File", exact: true }).click();
+    await (await edtrMenu(page,'File')).click();
     await page.getByRole("menuitem", { name: "Export", exact: true }).hover();
     const download = page.waitForEvent("download");
     await page
@@ -519,12 +520,12 @@ async function fixture(dir) {
     assert.equal(await page.locator(".ProseMirror hr[data-page-break]").count(), 1);
     // Page controls must alter this document and persist without requiring typing.
     async function pageControl(submenu, item) {
-      await page.getByRole("menuitem", { name: "File", exact: true }).click();
+      await (await edtrMenu(page,'File')).click();
       await page.getByRole("menuitem", { name: submenu, exact: true }).hover();
       await page.getByRole("menuitemcheckbox", { name: item, exact: true }).click();
     }
     await pageControl("Page setup", "Landscape");
-    await page.getByRole("menuitem", {name:"File",exact:true}).click();
+    await (await edtrMenu(page,'File')).click();
     await page.getByRole("menuitem", {name:"Page setup",exact:true}).hover();
     await page.getByRole("menuitem", {name:"Custom margins…",exact:true}).click();
     const marginDialog=page.getByRole("dialog",{name:"Page margins",exact:true});

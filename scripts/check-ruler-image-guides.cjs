@@ -5,6 +5,7 @@ const { mkdtemp, rm, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 
 (async () => {
   const dir = await mkdtemp(join(tmpdir(), "edtr-ruler-guides-"));
@@ -57,6 +58,18 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     for (const zoom of [100, 50]) {
       await page.getByRole("combobox", { name: "Zoom", exact: true }).click();
       await page.getByRole("option", { name: zoom + "%", exact: true }).click();
+      // Word's zoom keeps the middle of the view, and the scroll settles again once the pages
+      // have their new size: measure after both
+      await page.evaluate(async () => {
+        const shell = document.querySelector(".editor-shell"), sheet = document.querySelector(".pm-page");
+        let last = "";
+        for (let i = 0; i < 40; i++) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const now = `${shell.scrollTop}:${shell.scrollHeight}:${sheet.getBoundingClientRect().top}`;
+          if (now === last) return;
+          last = now;
+        }
+      });
       const rail = await verticalRail.boundingBox();
       near(rail.x, (await workspace.boundingBox()).x);
       near(rail.x + rail.width, (await page.locator(".editor-shell").boundingBox()).x);
@@ -112,10 +125,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     await track.waitFor({ state: "detached" });
     await verticalRail.waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => localStorage.getItem("wordpad-ruler")), "false");
-    await page.getByRole("menuitem", { name: "View", exact: true }).click();
+    await (await edtrMenu(page,'View')).click();
     await page.getByRole("menuitemcheckbox", { name: "Ruler", exact: true }).click();
     await track.waitFor();
-    await page.getByRole("menuitem", { name: "View", exact: true }).click();
+    await (await edtrMenu(page,'View')).click();
     await page.getByRole("menuitemcheckbox", { name: "Ruler", exact: true }).click();
     await track.waitFor({ state: "detached" });
     assert.deepEqual(errors, []);

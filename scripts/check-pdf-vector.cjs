@@ -3,6 +3,7 @@
  *  images; a document the vector painter cannot draw exactly (Arabic, glyphs its fonts lack) falls back whole. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFTGMSgwpCQBDzD/BVd/dWQAAAABJRU5ErkJggg==';
 const LATIN=`<h1>Vector heading</h1><p>Normal <b>bold</b> <i>italic</i> <u>underlined</u> <s>struck</s> <a href="https://example.com/vector">linked</a> H<sub>2</sub>O x<sup>2</sup> şğİıöüç</p>
 <ul><li>first item</li><li>second item<ul><li>inner item</li></ul></li></ul><ol><li>one</li><li>two</li></ol><blockquote>quoted text</blockquote>
@@ -22,7 +23,7 @@ const CASES={latin:LATIN,symbols:SYMBOLS,emoji:EMOJI,arabic:'<p>Arabic مرحب�
   await page.goto(base+'/pad');const editor=page.locator('.ProseMirror').first();await editor.waitFor({timeout:60000});await page.waitForTimeout(800);
   await editor.click();await editor.evaluate((el,html)=>{const dt=new DataTransfer();dt.setData('text/html',html);dt.setData('text/plain','x');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))},CASES[name]);
   await page.waitForTimeout(1500);
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const started=Date.now(),event=page.waitForEvent('download',{timeout:120000});await page.getByRole('menuitem',{name:'PDF (.pdf)',exact:true}).click();
   const file=path.join(dir,`${name}-${renderer}.pdf`);await(await event).saveAs(file);const ms=Date.now()-started;
   await page.close();assert.deepEqual(errors,[]);return {file,ms};

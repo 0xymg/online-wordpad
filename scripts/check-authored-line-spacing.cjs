@@ -2,6 +2,7 @@
 /** Real editor proof: HTML paragraph struts and representable authored line boxes. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),JSZip=require('jszip');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'edtr-authored-spacing-'));
  const source=path.join(dir,'authored.html');
@@ -11,7 +12,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const page=await browser.newPage({viewport:{width:1450,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto((process.env.BASE_URL||'http://localhost:3120')+'/pad');await page.locator('.ProseMirror').waitFor();await page.locator('.editor-shell > div[aria-hidden=true]').waitFor({state:'hidden'});
   async function open(file,marker){await page.locator('.ProseMirror').fill('Import pending');await page.locator('input[type=file][accept*=".docx"]').setInputFiles(file);await page.getByRole('button',{name:'Replace document',exact:true}).click();await page.waitForFunction(marker=>document.querySelector('.ProseMirror')?.textContent.includes(marker),marker);await page.waitForTimeout(300);}
-  async function download(label,name){await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const[d]=await Promise.all([page.waitForEvent('download'),page.getByRole('menuitem',{name:label,exact:true}).click()]);const out=path.join(dir,name);await d.saveAs(out);return out;}
+  async function download(label,name){await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const[d]=await Promise.all([page.waitForEvent('download'),page.getByRole('menuitem',{name:label,exact:true}).click()]);const out=path.join(dir,name);await d.saveAs(out);return out;}
   const near=(a,b)=>assert.ok(Math.abs(a-b)<.03,`${a} versus ${b}`);
   async function facts(){return page.locator('.ProseMirror > p').evaluateAll(ps=>ps.map(p=>{const s=getComputedStyle(p);return{text:p.textContent,family:s.fontFamily,size:parseFloat(s.fontSize),line:parseFloat(s.lineHeight),base:JSON.parse(p.getAttribute('data-edtr-style-text')||'null'),rule:JSON.parse(p.getAttribute('data-edtr-paragraph')||'{}'),lineMode:p.getAttribute('data-edtr-line-mode'),color:getComputedStyle(p.querySelector('strong span')||p.querySelector('strong')||p).color,bold:!!p.querySelector('strong')};}));}
   await open(source,'EXACT_AUTHOR');let rows=await facts(),first=rows[0];assert.equal(first.base.family,'Arial');assert.equal(first.base.size,11);near(first.size,11*4/3);near(first.line,11*4/3*1.15);assert.ok(first.bold);assert.equal(first.color,'rgb(18, 52, 86)');

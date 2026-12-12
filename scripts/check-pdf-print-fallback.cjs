@@ -8,6 +8,7 @@
  *  BASE_URL (default http://localhost:3152). */
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 const CASES={latin:'<h1>Vector</h1><p>Plain text that the vector renderer draws.</p>',arabic:'<p>Arabic مرحبا بالعالم text</p>',missing:'<p>Glyphs the fonts lack: 中文</p>'};
 (async()=>{
  const base=process.env.BASE_URL||'http://localhost:3152';
@@ -17,7 +18,7 @@ const CASES={latin:'<h1>Vector</h1><p>Plain text that the vector renderer draws.
   await page.addInitScript(html=>{window.__embedSeedHtml=html},CASES[name]);
   await page.goto(base+'/pad?pdf=print');await page.locator('.ProseMirror').first().waitFor({timeout:60000});await page.waitForTimeout(800);
   let downloaded=false;page.on('download',()=>{downloaded=true});
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const started=Date.now();await page.getByRole('menuitem',{name:'PDF (.pdf)',exact:true}).click();
   await page.waitForFunction(()=>window.__embed.toasts.length>0,null,{timeout:120000});const ms=Date.now()-started;
   await page.waitForTimeout(500);

@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const JSZip = require('jszip');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 
 (async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-text-boxes-'));
@@ -21,7 +22,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const settle = () => page.waitForTimeout(250);
     await page.locator('.ProseMirror').fill('INSERT FIXTURE');
     await page.keyboard.press('End');
-    await page.getByRole('menuitem', { name: 'Insert', exact: true }).click();
+    await (await edtrMenu(page,'Insert')).click();
     await page.getByRole('menuitem', { name: 'Text box', exact: true }).click();
     const insertedDialog = page.getByRole('dialog', { name: 'Edit text box', exact: true });
     await insertedDialog.getByRole('textbox', { name: 'Text', exact: true }).fill('INSERTED BOX');
@@ -72,7 +73,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.waitForTimeout(1100); await page.reload(); await frame.waitFor(); assert.equal((await attrs()).text, updatedText); assert.ok(Math.abs((await attrs()).x - moved.x) < .1);
     // Native editable Word content, including blank/trailing lines, and a real re-import.
     async function output(format, name) {
-      await page.getByRole('menuitem', { name: 'File', exact: true }).click(); await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
+      await (await edtrMenu(page,'File')).click(); await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
       const event = page.waitForEvent('download', { timeout: 60000 }); await page.getByRole('menuitem', { name: format, exact: true }).click();
       const file = path.join(dir, name); await (await event).saveAs(file); return file;
     }
@@ -100,7 +101,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     // Completely covered boxes remain selectable and editable through the common layer panel.
     const htmlBox = (text, layer) => `<span data-edtr-textbox="${JSON.stringify({ ...initial, text, layer }).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></span>`;
     await loadHtml(`<p>FIXTURE COVERED BOX</p><p>${htmlBox('HIDDEN BOX', 0)}${htmlBox('COVER BOX', 1)}</p>`);
-    await page.getByRole('menuitem', { name: 'View', exact: true }).click(); await page.getByRole('menuitemcheckbox', { name: 'Layers', exact: true }).click();
+    await (await edtrMenu(page,'View')).click(); await page.getByRole('menuitemcheckbox', { name: 'Layers', exact: true }).click();
     const panel = page.getByRole('complementary', { name: 'Layers', exact: true }); await panel.waitFor();
     const hidden = panel.getByRole('button', { name: 'HIDDEN BOX', exact: true }); await hidden.click(); await settle();
     assert.equal(await hidden.getAttribute('aria-pressed'), 'true'); assert.equal(await box.getAttribute('class').then(value => value.includes('is-selected')), true);

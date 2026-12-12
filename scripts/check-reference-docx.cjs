@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const JSZip = require('jszip');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'edtr-native-reference-'));
@@ -38,7 +39,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   },{firstId,secondId,bookmarkId:field.attrs.targetId,noncontiguous:!!process.env.REFERENCE_NONCONTIGUOUS});
   await page.waitForTimeout(1000);
 
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:3500}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click()]).catch(async error=>{console.error('EXPORT FAILURE', errors, await page.locator('[role=alert]').allTextContents(), await editor.getAttribute('data-column-flow-error'), await editor.getAttribute('data-reference-layout-error'), (await page.locator('body').innerText()).slice(-1800));throw error});
   const outputPath=path.join(dir,'output.docx');await download.saveAs(outputPath);
   const zip=await JSZip.loadAsync(await fs.readFile(outputPath)),xml=await zip.file('word/document.xml').async('string');
@@ -85,7 +86,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   assert.ok(variants.some(n=>n.type==='reference_field' && n.attrs.status==='missing-target' && n.attrs.nativeName==='MissingTarget'));
   assert.ok(variants.some(n=>n.type==='reference_field' && n.attrs.status==='unsupported' && /REF FixtureTarget/.test(n.attrs.instruction) && n.attrs.nativeXml));
   assert.ok(variants.some(n=>n.type==='reference_field' && n.attrs.status==='unsupported' && /DATE/.test(n.attrs.instruction) && n.attrs.nativeXml));
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const [variantDownload]=await Promise.all([page.waitForEvent('download',{timeout:15000}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click()]);
   const variantOut=path.join(dir,'variant-out.docx');await variantDownload.saveAs(variantOut);
   const variantZip=await JSZip.loadAsync(await fs.readFile(variantOut)), variantOutXml=await variantZip.file('word/document.xml').async('string');

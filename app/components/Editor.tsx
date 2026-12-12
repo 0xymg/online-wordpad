@@ -1137,8 +1137,9 @@ export default function Editor({
   // navigation, theme, language and the document list. Fixed for the editor's lifetime.
   const embed = host.embed;
   const canImport = embed?.features?.import !== false;
-  // features.compactToolbar: one row under tabs (Toolbar's `ribbon`); the tab is not kept
-  const compactToolbar = embed?.features?.compactToolbar === true;
+  // features.compactToolbar: one row under tabs (Toolbar's `ribbon`); the tab is not kept.
+  // wordpad.info itself (no host) has it as Mornin Docs does; a host turns it on.
+  const compactToolbar = embed ? embed.features?.compactToolbar === true : true;
   const [ribbonTab, setRibbonTab] = useState<RibbonTab>("home");
   const RibbonPanelView = ribbonPanelLoaded ?? LazyRibbonPanel;
   // fetched with the editor, so the first tab other than Home opens at once
@@ -1187,6 +1188,10 @@ export default function Editor({
   const [paperBgColor, setPaperBgColor] = useState(DEFAULT_EDITOR_BG);
   const [docTitle, setDocTitle] = useState("Untitled document");
   const [showToolbar, setShowToolbar] = useState(true);
+  // wordpad.info with the ribbon: Home and the menu button head its tab row (Mornin Docs'
+  // layout); with the toolbar off (or a host's own menu) the menu row stays.
+  const [ribbonMenuSlot, setRibbonMenuSlot] = useState<HTMLElement | null>(null);
+  const menuInRibbon = !embed && compactToolbar && showToolbar;
   // features.rulerHidden: no ruler until View → Ruler, as Word; a saved preference still wins
   const [showRuler, setShowRuler] = useState(() => embed?.features?.rulerHidden !== true);
   const [showSectionMarkers, setShowSectionMarkers] = useState(true);
@@ -1246,6 +1251,7 @@ export default function Editor({
   const findInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const saveFailed = showSaveStatus && saveStatus === "error";
   const pendingSaveRef = useRef<{ id: string; state: EditorState } | null>(null);
   const [linkDialog, setLinkDialog] = useState<{ mode: "link" | "image"; value: string } | null>(null);
   const [spellcheckOn, setSpellcheckOn] = useState(true);
@@ -1397,7 +1403,8 @@ export default function Editor({
 
   // features.zoomSlider: Word's zoom in the status bar. A zoom change keeps the point at the
   // middle of the editor's view where it was (the share of the scroll height above it).
-  const zoomSlider = embed?.features?.zoomSlider === true;
+  // wordpad.info itself (no host) has it as Mornin Docs does; a host turns it on.
+  const zoomSlider = embed ? embed.features?.zoomSlider === true : true;
   const zoomAnchor = useRef<number | null>(null);
   const applyZoom = useCallback((zoom: number) => {
     const shell = editorShellRef.current;
@@ -2545,6 +2552,8 @@ export default function Editor({
     if (view && insertTextBox(view) !== null) setTextBoxDialogOpen(true);
   }, []);
   const showHome = useCallback(() => openHome(), [openHome]);
+  // A guest has no document library: Home is the landing page, as the menu's Home (MenuBar).
+  const goLanding = useCallback(() => { window.location.href = "/"; }, []);
   const showShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const showAbout = useCallback(() => setAboutOpen(true), []);
   const updateDocumentLayout = useCallback((change: (layout: DocumentLayout) => DocumentLayout) => {
@@ -3747,6 +3756,8 @@ export default function Editor({
         embedded={!!embed}
         titleBar={showTitleBar}
         hostMenu={embed?.menu}
+        menuInRibbon={menuInRibbon}
+        menuSlot={ribbonMenuSlot}
         canImport={canImport}
         canExport={canExport}
         canExportPdf={canExportPdf}
@@ -3780,9 +3791,10 @@ export default function Editor({
           ribbon={compactToolbar ? {
             tab: ribbonTab,
             onTab: setRibbonTab,
+            leadRef: menuInRibbon ? setRibbonMenuSlot : undefined,
             // The menus' handlers and switches (see <MenuBar> above), for the tabs other than Home
             panel: ribbonTab === "home" ? null : <Suspense fallback={null}><RibbonPanelView tab={ribbonTab}
-              viewRef={viewRef} onShowHome={showHome} onOpenFile={openFileDialog} onSave={saveNow}
+              viewRef={viewRef} onShowHome={user || embed ? showHome : goLanding} onOpenFile={openFileDialog} onSave={saveNow}
               onShowVersions={hostVersions ? openHostVersions : openVersions} onRenameDoc={renameActiveDoc}
               onExport={exportActive} onPrint={handlePrint} printHeaderFooter={printHeaderFooter}
               onTogglePrintHeaderFooter={togglePrintHeaderFooter} onDeleteDoc={deleteActiveDoc}
@@ -4200,22 +4212,26 @@ export default function Editor({
       )}
       {!focusMode && (
       <div className="border-t border-border bg-card/95 px-2 py-1 text-[11px] leading-none relative">
-        {/* Brand watermark, centered — only on small screens where the header brand is hidden */}
-        {!embed && <div className="font-brand pointer-events-none absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 hidden max-[799px]:flex items-center justify-center select-none leading-none opacity-60">
+        {/* Brand watermark, centered — only on small screens where the header brand is hidden;
+            Word's zoom fills the bar's middle, so with it there is none */}
+        {!embed && !zoomSlider && <div className="font-brand pointer-events-none absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 hidden max-[799px]:flex items-center justify-center select-none leading-none opacity-60">
           <span className="text-sm font-bold tracking-tight text-muted-foreground">EDTR</span>
           <span className="text-xs font-semibold tracking-wider text-muted-foreground">DOCS</span>
         </div>}
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <span className="max-[520px]:hidden"><span className="font-medium text-foreground">{docInfo.selectedType}</span></span>
-            <button type="button" onClick={showSectionLayout} className="max-[520px]:hidden hover:text-foreground" title={sectionLabels(locale).title}>{sectionLabels(locale).sectionName(viewRef.current ? activeSection(viewRef.current.state) + 1 : 1)}</button>
+        {/* Beside Word's zoom the bar keeps one line; a save failure takes the room of the
+            paragraph type, section and character count, so it is never clipped */}
+        <div className="relative z-10 flex items-center justify-between gap-2 whitespace-nowrap">
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden text-muted-foreground">
+            <span className={cn("max-[520px]:hidden", zoomSlider && "max-[959px]:hidden", zoomSlider && saveFailed && "hidden")}><span className="font-medium text-foreground">{docInfo.selectedType}</span></span>
+            <button type="button" onClick={showSectionLayout} className={cn("max-[520px]:hidden hover:text-foreground", zoomSlider && "max-[959px]:hidden", zoomSlider && saveFailed && "hidden")} title={sectionLabels(locale).title}>{sectionLabels(locale).sectionName(viewRef.current ? activeSection(viewRef.current.state) + 1 : 1)}</button>
             <span>{t.status.words}: <span className="font-medium text-foreground">{docInfo.words}</span></span>
-            <span className="max-[520px]:hidden">{t.status.chars}: <span className="font-medium text-foreground">{docInfo.characters}</span></span>
+            <span className={cn("max-[520px]:hidden", zoomSlider && "max-[959px]:hidden", zoomSlider && saveFailed && "hidden")}>{t.status.chars}: <span className="font-medium text-foreground">{docInfo.characters}</span></span>
             {showSaveStatus && saveStatus !== "idle" && (
               <>
+                {/* Beside Word's zoom the long form needs a wide window */}
                 <span
                   className={cn(
-                    "max-[520px]:hidden",
+                    zoomSlider ? "max-[1279px]:hidden" : "max-[520px]:hidden",
                     saveStatus === "error" ? "font-medium text-destructive" : "text-muted-foreground"
                   )}
                 >
@@ -4226,7 +4242,7 @@ export default function Editor({
                 {/* Compact form for narrow screens — save failures must stay visible on phones. */}
                 <span
                   className={cn(
-                    "hidden max-[520px]:inline",
+                    zoomSlider ? "hidden max-[1279px]:inline" : "hidden max-[520px]:inline",
                     saveStatus === "error" ? "font-medium text-destructive" : "text-muted-foreground"
                   )}
                 >
@@ -4249,7 +4265,8 @@ export default function Editor({
               </div>
             )}
             <div className="flex items-center gap-1.5 max-[799px]:hidden">
-              <span className="text-muted-foreground">{t.status.pageMargin}</span>
+              {/* Word's zoom takes the room the labels had on a narrower window; the controls keep their names */}
+              <span className={cn("text-muted-foreground", zoomSlider && "max-[1099px]:hidden")}>{t.status.pageMargin}</span>
               <Select value={presetMargin || "custom"} onValueChange={v=>{if(v==="configure")showMargins();else changeMarginPreset(v);}}>
                 <SelectTrigger size="sm" aria-label={t.status.pageMargin} className="h-7! min-w-[145px] w-auto max-w-[220px] px-2 py-0 text-[11px]">
                   <SelectValue />
@@ -4263,7 +4280,7 @@ export default function Editor({
             </div>
             {!isDark && (
             <label className="flex items-center gap-1.5 max-[799px]:hidden">
-              <span className="text-muted-foreground">{t.status.background}</span>
+              <span className={cn("text-muted-foreground", zoomSlider && "max-[1099px]:hidden")}>{t.status.background}</span>
               <Popover>
                 <PopoverTrigger asChild>
                   <button
