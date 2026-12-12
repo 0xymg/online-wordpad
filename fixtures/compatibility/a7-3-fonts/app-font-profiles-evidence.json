@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source_sha256": "94420dc25611eabee1129ca01fc41b5714811a4d1f0e8d3287b13f33f4212d00",
-  "app_pdf_sha256": "5e2e17c39e553a39b7034e466391d2f73e964be31fa5ebd61c541b59c0161537",
-  "app_pdf_bytes": 1352267,
-  "base_url": "http://localhost:3119",
-  "browser_version": "156.0.8078.4",
-  "captured_at": "2026-11-03T20:18:38.527Z",
+  "app_pdf_sha256": "31834155c83ccfb753c025febe5d45b6576f0e679c4188c085c0014aa8f8ade5",
+  "app_pdf_bytes": 1342106,
+  "base_url": "http://localhost:3107",
+  "browser_version": "159.0.8154.58",
+  "captured_at": "2026-12-12T05:50:46.380Z",
   "actual_fonts": [
     {
       "profile": 1,
@@ -15,7 +15,7 @@
           "familyName": "Arial",
           "postScriptName": "ArialMT",
           "isCustomFont": false,
-          "glyphCount": 176
+          "glyphCount": 44
         }
       ]
     },
@@ -27,7 +27,7 @@
           "familyName": "Carlito",
           "postScriptName": "Carlito-Regular",
           "isCustomFont": true,
-          "glyphCount": 176
+          "glyphCount": 44
         }
       ]
     },
@@ -39,7 +39,7 @@
           "familyName": "Times New Roman",
           "postScriptName": "TimesNewRomanPSMT",
           "isCustomFont": false,
-          "glyphCount": 176
+          "glyphCount": 44
         }
       ]
     },
@@ -51,7 +51,7 @@
           "familyName": "Courier New",
           "postScriptName": "CourierNewPSMT",
           "isCustomFont": false,
-          "glyphCount": 176
+          "glyphCount": 44
         }
       ]
     },
@@ -63,7 +63,7 @@
           "familyName": "Roboto",
           "postScriptName": "Roboto-Regular",
           "isCustomFont": true,
-          "glyphCount": 176
+          "glyphCount": 44
         }
       ]
     }
@@ -76,6 +76,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -87,6 +88,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -98,6 +100,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -109,6 +112,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -120,6 +124,7 @@
       "family": "Arial, sans-serif",
       "mode": "exact",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -131,17 +136,19 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
     },
     {
-      "text": "Section 1 \u00b7 Next page section",
+      "text": "Section 1 · Next page section",
       "size": 14.6667,
       "line": 16.8652,
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -153,6 +160,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -164,6 +172,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -175,6 +184,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -186,6 +196,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -197,6 +208,7 @@
       "family": "Arial, sans-serif",
       "mode": "exact",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -208,17 +220,19 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
     },
     {
-      "text": "Section 2 \u00b7 Next page section",
+      "text": "Section 2 · Next page section",
       "size": 14.6667,
       "line": 16.8652,
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -230,6 +244,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -241,6 +256,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -252,6 +268,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -263,6 +280,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -274,6 +292,7 @@
       "family": "Arial, sans-serif",
       "mode": "exact",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -285,17 +304,19 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
     },
     {
-      "text": "Section 3 \u00b7 Next page section",
+      "text": "Section 3 · Next page section",
       "size": 14.6667,
       "line": 16.8652,
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -307,6 +328,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -318,6 +340,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -329,6 +352,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -340,6 +364,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -351,6 +376,7 @@
       "family": "Arial, sans-serif",
       "mode": "exact",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -362,17 +388,19 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
     },
     {
-      "text": "Section 4 \u00b7 Next page section",
+      "text": "Section 4 · Next page section",
       "size": 14.6667,
       "line": 16.8652,
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -384,6 +412,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -395,6 +424,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -406,6 +436,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -417,6 +448,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -428,6 +460,7 @@
       "family": "Arial, sans-serif",
       "mode": "exact",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -439,6 +472,7 @@
       "family": "Arial, sans-serif",
       "mode": "multiple",
       "base": {
+        "kerning": 0,
         "family": "\"Arial\", sans-serif",
         "size": 11
       }
@@ -455,6 +489,5 @@
   "limits": [
     "Font-family/table compatibility is not glyph identity.",
     "Word PDF is the reference; app PDF and CDP data are application evidence."
-  ],
-  "application_revision": "d91e3278af918b1306c6a8b712565c554eac425d"
+  ]
 }

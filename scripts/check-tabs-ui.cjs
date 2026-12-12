@@ -67,7 +67,7 @@ const {edtrMenu}=require('./lib/edtr-menu.cjs');
   for (const locale of ['en', 'ar']) {
    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } }); await mobile.addCookies([{ name: 'wordpad-locale', value: locale, url: base }]); const p = await mobile.newPage();
    await p.goto(base + '/pad'); await p.locator('.ProseMirror').waitFor(); await p.locator('.editor-shell > div[aria-hidden="true"]').waitFor({ state: 'hidden' }); await p.evaluate(() => document.documentElement.classList.add('dark'));
-   await p.getByRole('menuitem', { name: locale === 'ar' ? 'تنسيق' : 'Format', exact: true }).click(); await p.getByRole('menuitem', { name: locale === 'ar' ? 'علامات الجدولة…' : 'Tab stops…', exact: true }).click();
+   await (await edtrMenu(p, locale === 'ar' ? 'تنسيق' : 'Format')).click(); await p.getByRole('menuitem', { name: locale === 'ar' ? 'علامات الجدولة…' : 'Tab stops…', exact: true }).click();
    const d = p.getByRole('dialog'), m = await d.evaluate(el => ({ left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right, height: el.getBoundingClientRect().height, scroll: el.scrollWidth, width: el.clientWidth, direction: getComputedStyle(el).direction }));
    assert.ok(m.left >= 0 && m.right <= 390 && m.height <= 844 * .91 && m.scroll <= m.width + 1, JSON.stringify(m)); assert.equal(m.direction, locale === 'ar' ? 'rtl' : 'ltr'); await mobile.close();
   }

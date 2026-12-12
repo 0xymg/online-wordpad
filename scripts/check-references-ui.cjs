@@ -79,7 +79,7 @@ assert any(dest[0].idnum==r.pages[1].indirect_reference.idnum for dest in links)
   d=await open('Caption'); assert.ok(await d.getByLabel('Caption text').isDisabled()); assert.ok(await d.getByRole('button',{name:'Insert',exact:true}).isDisabled()); await d.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.evaluate(() => window.__refView.setProps({editable:()=>true}));
   await page.context().addCookies([{name:'wordpad-locale',value:'ar',url:base}]); await page.reload(); await editor.waitFor(); await page.locator('.editor-shell > div[aria-hidden=true]').waitFor({state:'hidden'});
-  await page.setViewportSize({width:390,height:844}); await page.getByRole('menuitem',{name:'إدراج',exact:true}).click(); await page.getByRole('menuitem',{name:'إسناد ترافقي…',exact:true}).click(); d=page.getByRole('dialog',{name:'إسناد ترافقي',exact:true}); await d.waitFor();
+  await page.setViewportSize({width:390,height:844}); await (await edtrMenu(page,'إدراج')).click(); await page.getByRole('menuitem',{name:'إسناد ترافقي…',exact:true}).click(); d=page.getByRole('dialog',{name:'إسناد ترافقي',exact:true}); await d.waitFor();
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl'); const rect=await d.boundingBox(); assert.ok(rect && rect.x>=0 && rect.x+rect.width<=390);
   await page.screenshot({path:path.join(dir,'arabic-mobile.png')}); await d.getByRole('button',{name:'إلغاء',exact:true}).click();
   assert.deepEqual(errors, []); console.log(JSON.stringify({ result: 'PASS reference UI, bookmark, live TOC, rename/undo, caption and PDF GoTo links', artifacts: dir }));
