@@ -58,6 +58,18 @@ const {edtrMenu}=require('./lib/edtr-menu.cjs');
     for (const zoom of [100, 50]) {
       await page.getByRole("combobox", { name: "Zoom", exact: true }).click();
       await page.getByRole("option", { name: zoom + "%", exact: true }).click();
+      // Word's zoom keeps the middle of the view, and the scroll settles again once the pages
+      // have their new size: measure after both
+      await page.evaluate(async () => {
+        const shell = document.querySelector(".editor-shell"), sheet = document.querySelector(".pm-page");
+        let last = "";
+        for (let i = 0; i < 40; i++) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const now = `${shell.scrollTop}:${shell.scrollHeight}:${sheet.getBoundingClientRect().top}`;
+          if (now === last) return;
+          last = now;
+        }
+      });
       const rail = await verticalRail.boundingBox();
       near(rail.x, (await workspace.boundingBox()).x);
       near(rail.x + rail.width, (await page.locator(".editor-shell").boundingBox()).x);
