@@ -2,6 +2,7 @@
 /** Genuine-Word font profiles: actual editor runs, loaded faces and frozen probe export. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),JSZip=require('jszip');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const dir=path.resolve('fixtures/compatibility/a7-3-fonts'),manifest=JSON.parse(await fs.readFile(path.join(dir,'manifest.json'),'utf8')),source=path.join(dir,manifest.source),outDir=process.env.APP_FONT_OUTPUT_DIR?path.resolve(process.env.APP_FONT_OUTPUT_DIR):dir,bytes=await fs.readFile(source),hash=b=>crypto.createHash('sha256').update(b).digest('hex');assert.equal(hash(bytes),manifest.source_sha256);
  await fs.mkdir(outDir,{recursive:true});
@@ -10,7 +11,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const page=await browser.newPage({viewport:{width:1450,height:1100}}),errors=[],base=process.env.BASE_URL||'http://localhost:3120';page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/pad');await page.locator('.ProseMirror').waitFor();await page.locator('.editor-shell > div[aria-hidden=true]').waitFor({state:'hidden'});
   async function open(file,marker){await page.locator('.ProseMirror').fill('Import pending');await page.locator('input[type=file][accept*=".docx"]').setInputFiles(file);await page.getByRole('button',{name:'Replace document',exact:true}).click();await page.waitForFunction(marker=>document.querySelector('.ProseMirror')?.textContent.includes(marker),marker);await page.waitForTimeout(500);await page.evaluate(()=>document.fonts.ready);}
-  async function download(label,file){await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const[d]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.getByRole('menuitem',{name:label,exact:true}).click()]);await d.saveAs(file);return file;}
+  async function download(label,file){await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const[d]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.getByRole('menuitem',{name:label,exact:true}).click()]);await d.saveAs(file);return file;}
   const profiles={Arial:2355,Calibri:2500,'Times New Roman':2355,'Courier New':2320,Roboto:2458};
   async function facts(){return page.locator('.ProseMirror p').evaluateAll(ps=>ps.map(p=>{const s=getComputedStyle(p);return{text:p.textContent,size:parseFloat(s.fontSize),line:parseFloat(s.lineHeight),family:s.fontFamily,mode:p.getAttribute('data-edtr-line-mode'),base:JSON.parse(p.getAttribute('data-edtr-style-text')||'null')};}));}
   function check(rows){for(const m of manifest.markers){const row=rows.find(r=>r.text.includes(m.id+'_L1'));assert.ok(row,m.id);assert.ok(Math.abs(row.size-11*4/3)<.02,m.id+' 11pt paragraph strut');assert.ok(Math.abs(row.line-11*4/3*m.word_auto_multiple*profiles[m.font]/2048)<.03,m.id+' metric line box');assert.equal(row.mode,'multiple');}}

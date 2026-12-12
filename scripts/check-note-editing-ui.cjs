@@ -3,6 +3,7 @@
  * NOTE_KIND=footnote exercises the public UI only after root enables its gate. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const kind=process.env.NOTE_KIND||'endnote';assert.ok(['endnote','footnote'].includes(kind));const title=kind==='footnote'?'Footnote':'Endnote';
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'edtr-note-editing-')),browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -11,7 +12,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await page.goto((process.env.BASE_URL||'http://localhost:3120')+'/pad');const editor=page.locator('.editor-shell .ProseMirror[contenteditable=true]');await editor.waitFor();await page.locator('.editor-shell > div[aria-hidden=true]').waitFor({state:'hidden'});
   await editor.evaluate(root=>{let view;for(let el=root;el&&!view;el=el.parentElement){const key=Object.keys(el).find(k=>k.startsWith('__reactFiber$'));for(let f=key&&el[key];f&&!view;f=f.return){let h=f.memoizedState;for(let i=0;h&&i<300;i++,h=h.next){const v=h.memoizedState?.current;if(v?.state?.doc&&v.dom===root){view=v;break}}}}if(!view)throw Error('Editor view not found');window.noteTestView=view});
   const snapshot=()=>page.evaluate(()=>window.noteTestView.state.doc.toJSON());
-  const menu=async(name)=>{await page.getByRole('menuitem',{name:'Insert',exact:true}).click();await page.getByRole('menuitem',{name,exact:true}).click()};
+  const menu=async(name)=>{await (await edtrMenu(page,'Insert')).click();await page.getByRole('menuitem',{name,exact:true}).click()};
   await editor.fill('OWNER_TEXT');await editor.press('End');await menu(title+'…');const dialog=page.getByRole('dialog');await dialog.waitFor();const body=dialog.locator('.edtr-note-editor .ProseMirror');await body.waitFor();
   let doc=await snapshot(),id=Object.keys(doc.attrs.documentModel.notes)[0];assert.ok(id);assert.equal(Object.keys(doc.attrs.documentModel.notes).length,1);
   await body.fill('LIVE_NOTE');await page.waitForFunction(id=>JSON.stringify(window.noteTestView.state.doc.attrs.documentModel.notes[id].body).includes('LIVE_NOTE'),id);

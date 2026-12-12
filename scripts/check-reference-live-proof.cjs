@@ -2,6 +2,7 @@
 /** Public mixed-document import, live navigation and real PDF download proof. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const out=process.env.PROOF_OUTPUT_DIR?path.resolve(process.env.PROOF_OUTPUT_DIR):await fs.mkdtemp(path.join(os.tmpdir(),'edtr-reference-proof-'));await fs.mkdir(out,{recursive:true});
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -15,7 +16,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const before=await editor.evaluate(root=>({notes:Object.keys(root.pmViewDesc.node.attrs.documentModel.notes).sort(),toc:root.querySelector('[data-toc-owner-id]')?.textContent,ids:[...root.querySelectorAll('[data-edtr-reference]')].map(n=>n.dataset.fieldId)}));assert.equal(before.notes.length,2);
   await editor.locator('[data-toc-owner-id] a').first().click();
   await page.waitForFunction(()=>{const n=getSelection()?.anchorNode,el=n instanceof Element?n:n?.parentElement;return el?.closest('h1,h2,h3,h4,h5,h6')?.textContent==='TARGET_HEADING';});
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.getByRole('menuitem',{name:'PDF (.pdf)',exact:true}).click()]);await download.saveAs(path.join(out,'mixed.pdf'));await page.keyboard.press('Escape');
   const after=await editor.evaluate(root=>({notes:Object.keys(root.pmViewDesc.node.attrs.documentModel.notes).sort(),toc:root.querySelector('[data-toc-owner-id]')?.textContent,ids:[...root.querySelectorAll('[data-edtr-reference]')].map(n=>n.dataset.fieldId),referenceError:root.dataset.referenceLayoutError||null,columnError:root.dataset.columnFlowError||null,noteErrors:window.noteProofErrors}));
   assert.deepEqual(after.notes,before.notes);assert.deepEqual(after.ids,before.ids);assert.equal(after.toc,before.toc);assert.equal(after.referenceError,null);assert.equal(after.columnError,null);assert.deepEqual(after.noteErrors,[]);assert.deepEqual(errors,[]);

@@ -3,6 +3,7 @@
  * and never enters canonical note content or searchable PDF text. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'edtr-endnote-separator-'));
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -27,7 +28,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await page.goto((process.env.BASE_URL||'http://localhost:3120')+'/pad');await page.locator('.editor-shell .ProseMirror').waitFor();await page.locator('.editor-shell > div[aria-hidden=true]').waitFor({state:'hidden'});await page.locator('input[type=file][accept*=".docx"]').setInputFiles(file);
     await page.waitForFunction(()=>document.querySelectorAll('.ProseMirror [data-note-owner-id]').length===2&&!document.querySelector('[data-note-layout-error]')).catch(async e=>{await page.screenshot({path:path.join(dir,`${columns}-${profile}-failure.png`),fullPage:true});console.error('failure',dir,await page.locator('body').innerText());throw e});
     if(columns===2&&(['default','section','list'].includes(profile)))await page.waitForSelector('.pm-endnote-separator-overlay');
-    await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+    await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
     const [download]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.getByRole('menuitem',{name:'PDF (.pdf)',exact:true}).click()]);
     const pdf=path.join(dir,`${columns}-${profile}.pdf`);await download.saveAs(pdf);
     const data=await page.evaluate(()=>{const root=document.querySelector('.editor-shell .ProseMirror'), first=root.querySelector('[data-note-owner-id]'),walker=document.createTreeWalker(first,NodeFilter.SHOW_TEXT);let text;while(walker.nextNode())if(walker.currentNode.data.includes('END_BODY_0')){text=walker.currentNode;break}const range=document.createRange();range.selectNodeContents(text);const box=range.getBoundingClientRect(), parent=root.parentElement.getBoundingClientRect(), scale=parent.width/parseFloat(getComputedStyle(root.parentElement).width);const rule=document.querySelector('.pm-endnote-separator-overlay')||root.querySelector('.pm-endnote-separator-rule'),ruleBox=rule?.getBoundingClientRect();return {ruleColor:rule&&getComputedStyle(rule).color,ruleX:ruleBox&&(ruleBox.left-parent.left)/scale,bodyColor:getComputedStyle(text.parentElement).color,y:(box.top-parent.top)/scale,widgets:root.querySelectorAll('.pm-endnote-separator').length,overlays:document.querySelectorAll('.pm-endnote-separator-overlay').length,model:root.pmViewDesc.node.attrs.documentModel,blocks:[...root.querySelectorAll('[data-note-owner-id]')].map(el=>el.textContent)};});

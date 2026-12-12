@@ -2,6 +2,7 @@
 /** Unsupported startup preservation + migration persistence + actual UI history isolation. */
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  try{
@@ -11,10 +12,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await page.goto((process.env.BASE_URL||'http://localhost:3107')+'/pad');await page.locator('.ProseMirror[contenteditable="false"]').waitFor();await page.waitForTimeout(1100);
   const original=await page.evaluate(()=>localStorage.getItem('wordpad-files'));
   await page.locator('.ProseMirror').click();await page.keyboard.type('SHOULD NOT SAVE');await page.waitForTimeout(1400);
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:/^Save now/}).click();await page.waitForTimeout(1000);
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:/^Save now/}).click();await page.waitForTimeout(1000);
   assert.equal(await page.evaluate(()=>localStorage.getItem('wordpad-files')),original,'typing and save never overwrite unsupported source');
   assert.equal(JSON.parse(original)[0].html,future);assert.ok(await page.getByRole('alert').count());
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'New',exact:true}).click();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'New',exact:true}).click();
   await page.getByRole('button',{name:'Replace document',exact:true}).click();await page.locator('.ProseMirror[contenteditable="true"]').waitFor();await page.waitForTimeout(300);
   const versions=await page.evaluate(()=>JSON.parse(localStorage.getItem('wordpad-versions')||'{}'));
   assert.ok(Object.values(versions).flat().some(version=>version.html===future),'explicit replacement backs up original unsupported HTML');
@@ -83,7 +84,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     envelope.setAttribute('data-edtr-model',JSON.stringify(model));const source=root.body.innerHTML;localStorage.setItem('wordpad-files',JSON.stringify([{id:'bad-v5-'+fault,name:'Malformed '+fault,html:source}]));localStorage.setItem('wordpad-active','bad-v5-'+fault);return source;
    },{html:noteSaved,fault});
    await page.reload();await page.locator('.ProseMirror[contenteditable="false"]').waitFor();await page.waitForTimeout(1000);await page.locator('.ProseMirror').click();await page.keyboard.type('MUST_NOT_REPLACE_NOTE_SOURCE');
-   await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:/^Save now/}).click();await page.waitForTimeout(1100);
+   await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:/^Save now/}).click();await page.waitForTimeout(1100);
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wordpad-files'))[0].html),bad,fault+' never overwrites rejected startup source');assert.ok(await page.getByRole('alert').count(),fault+' is visible');
   }
   assert.deepEqual(errors,[]);console.log('PASS unsupported startup HTML preservation after typing/save, explicit replacement backup, recovery, history isolation, versioned identity persistence and no-typing legacy/v6-note/source migration, v7 persistence, spoofed library-add refusal, and malformed/future note graph source preservation.');

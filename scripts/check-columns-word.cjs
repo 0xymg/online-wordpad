@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 const { PDFDocument } = require('pdf-lib');
 (async () => {
   const base = path.resolve('fixtures/columns');
@@ -32,7 +33,7 @@ const { PDFDocument } = require('pdf-lib');
         assert.equal(await editor.getAttribute('data-column-flow-error'), null);
         const content = await editor.textContent();
         for (const marker of fixture.source_facts.markers_once) assert.equal(content.split(marker).length - 1, 1, marker);
-        await page.getByRole('menuitem', { name: 'File', exact: true }).click();
+        await (await edtrMenu(page,'File')).click();
         await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
         const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('menuitem', { name: 'PDF (.pdf)', exact: true }).click()]);
         const pdfPath = path.join(dir, fixture.id + '.pdf');

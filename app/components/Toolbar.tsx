@@ -614,11 +614,12 @@ function Toolbar({
     // Sheets' ribbon: the tabs on the page's ground (from md), the commands in a card
     <div className="bg-background px-2 pt-1 pb-1.5 select-none md:bg-[var(--docs-shell-bg,var(--background))]">
       {ribbon && (
-        // Sheets' tab strip: plain tabs, the selected one bold with a bar; a click keeps the
-        // editor's focus, the arrow keys move along the tabs
+        <div className="flex h-8 items-center">
+        {ribbon.leadRef && <div ref={ribbon.leadRef} data-edtr-menu-slot="" className="ms-1 flex shrink-0 items-center gap-0.5 border-e border-border/70 pe-1 empty:hidden" />}
+        {/* Sheets' tab strip: plain tabs, the selected one bold with a bar; a click keeps the
+            editor's focus, the arrow keys move along the tabs */}
         <div role="tablist" aria-label={t.view.toolbar} onKeyDown={onTabKey}
-          className="flex h-8 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none]">
-          {ribbon.leadRef && <div ref={ribbon.leadRef} data-edtr-menu-slot="" className="me-1 flex shrink-0 items-center gap-0.5 border-e border-border/70 pe-1 empty:hidden" />}
+          className="flex h-8 min-w-0 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none]">
           {RIBBON_TABS.map((tab) => (
             <button key={tab} type="button" role="tab" data-edtr-tab={tab} aria-selected={ribbon.tab === tab} tabIndex={ribbon.tab === tab ? 0 : -1}
               onMouseDown={(e) => { if (e.button === 0) e.preventDefault(); }}
@@ -627,6 +628,7 @@ function Toolbar({
               {tabName(tab)}
             </button>
           ))}
+        </div>
         </div>
       )}
       <SingleRow.Provider value>

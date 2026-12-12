@@ -5,6 +5,7 @@ const { mkdtemp, rm, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 
 (async () => {
   const dir = await mkdtemp(join(tmpdir(), "edtr-ruler-guides-"));
@@ -112,10 +113,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     await track.waitFor({ state: "detached" });
     await verticalRail.waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => localStorage.getItem("wordpad-ruler")), "false");
-    await page.getByRole("menuitem", { name: "View", exact: true }).click();
+    await (await edtrMenu(page,'View')).click();
     await page.getByRole("menuitemcheckbox", { name: "Ruler", exact: true }).click();
     await track.waitFor();
-    await page.getByRole("menuitem", { name: "View", exact: true }).click();
+    await (await edtrMenu(page,'View')).click();
     await page.getByRole("menuitemcheckbox", { name: "Ruler", exact: true }).click();
     await track.waitFor({ state: "detached" });
     assert.deepEqual(errors, []);

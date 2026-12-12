@@ -6,6 +6,7 @@ const path = require('node:path');
 const JSZip = require('jszip');
 const { Document, Packer, Paragraph, Table, TableRow, TableCell } = require('docx');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-table-test-'));
   const cell = (text, span = 1) => new TableCell({ columnSpan: span, children: [new Paragraph(text)] });
@@ -19,7 +20,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const editor = page.locator('.ProseMirror');
     async function open(filename) {
       await editor.fill('Import pending');
-      await page.getByRole('menuitem', { name: 'File', exact: true }).click();
+      await (await edtrMenu(page,'File')).click();
       const chooser = page.waitForEvent('filechooser');
       await page.getByRole('menuitem', { name: /^Open…/ }).click();
       await (await chooser).setFiles(filename);
@@ -30,7 +31,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     }
     async function properties() {
-      await page.getByRole('menuitem', { name: 'Table', exact: true }).click();
+      await (await edtrMenu(page,'Table')).click();
       await page.getByRole('menuitem', { name: 'Table properties', exact: true }).click();
       await page.getByRole('dialog').waitFor();
     }
@@ -67,7 +68,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.reload(); await editor.waitFor();
     await page.waitForFunction(() => document.querySelector('.ProseMirror td')?.style.paddingTop === '6pt');
     await page.screenshot({ path: path.join(dir, 'formatted.png'), fullPage: true });
-    await page.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await (await edtrMenu(page,'File')).click();
     await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
     const event = page.waitForEvent('download');
     await page.getByRole('menuitem', { name: 'Word (.docx)', exact: true }).click();

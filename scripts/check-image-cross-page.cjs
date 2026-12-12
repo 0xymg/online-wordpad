@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 const JSZip = require('jszip');
 const { Document, Packer, Paragraph, ImageRun, PageOrientation } = require('docx');
 (async () => {
@@ -76,7 +77,7 @@ const { Document, Packer, Paragraph, ImageRun, PageOrientation } = require('docx
   assert.match(mixed.parent,/SECOND PAGE TEXT MIXED/); assert.equal(mixed.count,1);
   const actual=await img.evaluate(el=>{const root=el.closest('.ProseMirror'),sheet=document.querySelectorAll('.pm-section-sheet')[1],scale=root.getBoundingClientRect().width/parseFloat(getComputedStyle(root).width),r=el.getBoundingClientRect(),p=sheet.getBoundingClientRect();return {x:(r.left-p.left)/scale,y:(r.top-p.top)/scale};});
   assert.ok(Math.abs(actual.x-mixed.x)<2 && Math.abs(actual.y-mixed.y)<2,JSON.stringify({actual,mixed}));
-  await page.getByRole('menuitem',{name:'File',exact:true}).click(); await page.getByRole('menuitem',{name:'Export',exact:true}).hover(); const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click({timeout:10000})]); const word=path.join(dir,'moved.docx'); await download.saveAs(word);
+  await (await edtrMenu(page,'File')).click(); await page.getByRole('menuitem',{name:'Export',exact:true}).hover(); const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click({timeout:10000})]); const word=path.join(dir,'moved.docx'); await download.saveAs(word);
   const zip=await JSZip.loadAsync(await fs.readFile(word)), xml=await zip.file('word/document.xml').async('string');
   const native=await page.evaluate(xml=>{const d=new DOMParser().parseFromString(xml,'application/xml'), w='http://schemas.openxmlformats.org/wordprocessingml/2006/main',wp='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing',a=d.getElementsByTagNameNS(wp,'anchor')[0],p=a?.closest('p');return {count:d.getElementsByTagNameNS(wp,'anchor').length,text:p?[...p.getElementsByTagNameNS(w,'t')].map(n=>n.textContent).join(''):'',relative:[...a.getElementsByTagNameNS(wp,'positionH'),...a.getElementsByTagNameNS(wp,'positionV')].map(n=>n.getAttribute('relativeFrom')),offsets:[...a.getElementsByTagNameNS(wp,'posOffset')].map(n=>Number(n.textContent))};},xml);
   assert.equal(native.count,1); assert.match(native.text,/SECOND PAGE TEXT MIXED/); assert.deepEqual(native.relative,['page','page']); assert.ok(Math.abs(native.offsets[0]/9525-mixed.x)<1 && Math.abs(native.offsets[1]/9525-mixed.y)<1,JSON.stringify({native,mixed}));

@@ -6,6 +6,7 @@ const os = require('node:os');
 const JSZip = require('jszip');
 const { Document, Packer, Paragraph, PageOrientation } = require('docx');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'edtr-sections-'));
  const pages=[{width:11906,height:16838,margin:{top:720,right:1080,bottom:1440,left:720}}, {width:16838,height:11906,margin:{top:1200,right:900,bottom:600,left:1800}}, {width:12240,height:15840,margin:{top:1440,right:1440,bottom:1440,left:1440}}];
@@ -46,7 +47,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const landscape=geometry.sheets.find(s=>s.section===1);
   await page.locator('.editor-shell').evaluate((e,top)=>{e.scrollTop=top;},landscape.top);
   await page.screenshot({path:path.join(dir,'landscape.png')});
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
   const event=page.waitForEvent('download');await page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click();
   const output=path.join(dir,'roundtrip.docx');await(await event).saveAs(output);
   const zip=await JSZip.loadAsync(await fs.readFile(output));

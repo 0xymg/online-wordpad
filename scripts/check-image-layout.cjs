@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const JSZip = require('jszip');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-images-'));
  const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {})});
@@ -19,7 +20,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   async function open(file,text){await page.locator('.ProseMirror').fill('Import pending');await page.locator('input[type=file][accept*=".docx"]').setInputFiles(file);const replace=page.getByRole('button',{name:'Replace document',exact:true});await replace.waitFor();await replace.click();await page.waitForFunction(text=>document.querySelector('.ProseMirror')?.textContent.includes(text),text);await page.waitForTimeout(400);}
   async function dialog(){await page.locator('.pm-image-wrapper img').first().click();await page.getByRole('button',{name:'Image layout',exact:true}).click();const d=page.getByRole('dialog',{name:'Image layout',exact:true});await d.waitFor();return d;}
   async function facts(){return page.locator('.pm-image-wrapper').first().evaluate(el=>({wrap:el.dataset.wrap,float:getComputedStyle(el).float,display:getComputedStyle(el).display,width:el.getBoundingClientRect().width,gap:parseFloat(getComputedStyle(el).marginRight),height:el.getBoundingClientRect().height}));}
-  async function output(format,name){await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const event=page.waitForEvent('download');await page.getByRole('menuitem',{name:format,exact:true}).click();const file=path.join(dir,name);await(await event).saveAs(file);return file;}
+  async function output(format,name){await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const event=page.waitForEvent('download');await page.getByRole('menuitem',{name:format,exact:true}).click();const file=path.join(dir,name);await(await event).saveAs(file);return file;}
   await open(sample,'FINAL MARKER');
   let d=await dialog(); await d.getByRole('combobox',{name:'Text wrapping',exact:true}).selectOption('wrapLeft');await d.getByRole('spinbutton',{name:'Width (cm)',exact:true}).fill('4.76');await d.getByRole('spinbutton',{name:'Distance from text (pt)',exact:true}).fill('12');await d.getByRole('button',{name:'Apply',exact:true}).click();
   let f=await facts();assert.equal(f.float,'left');assert.equal(f.gap,16);assert.ok(Math.abs(f.width-180)<1,JSON.stringify(f));assert.ok(Math.abs(f.height-f.width*.75)<1);
@@ -43,7 +44,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const geometry=await page.evaluate(()=>{const img=document.querySelector('.pm-image-wrapper').getBoundingClientRect(),root=document.querySelector('.pm-page').getBoundingClientRect();return{top:img.top-root.top,bottom:img.bottom-root.top,height:img.height,pages:document.querySelectorAll('.pm-page-spacer').length+1};});assert.ok(geometry.pages>=2);const sheet=1122.53+26;assert.ok(Math.floor(geometry.top/sheet)===Math.floor(geometry.bottom/sheet),JSON.stringify(geometry));
   // Preserve the exact print source for checking page-local image placement.
   page.on('frameattached',async frame=>{try{await frame.evaluate(()=>{window.print=()=>{window.top.__imagePrint=document.documentElement.outerHTML;};});}catch{}});
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:/^Print\b/}).click();await page.waitForFunction(()=>window.__imagePrint);
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:/^Print\b/}).click();await page.waitForFunction(()=>window.__imagePrint);
   const printHtml=await page.evaluate(()=>window.__imagePrint);await fs.writeFile(path.join(dir,'boundary-print.html'),printHtml);
   const printed=await browser.newPage();await printed.route('**/__image-print',r=>r.fulfill({contentType:'text/html',body:printHtml}));await printed.goto(base+'/__image-print',{waitUntil:'networkidle'});await printed.pdf({path:path.join(dir,'boundary-print.pdf'),preferCSSPageSize:true,printBackground:true});await printed.close();
   const pdf=await output('PDF (.pdf)','boundary.pdf');assert.ok((await fs.stat(pdf)).size>10000);await page.screenshot({path:path.join(dir,'boundary.png')});

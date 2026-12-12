@@ -2,6 +2,7 @@
 /** Actual File > Export paths retain canonical notes in text formats. */
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-note-text-ui-'));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
@@ -14,7 +15,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.locator('input[type=file][accept*=".docx"]').setInputFiles(path.resolve('fixtures/notes/native-endnote-supported.docx'));
     await editor.locator('[data-edtr-note-reference]').waitFor();
     for (const [label, extension] of [['Plain text (.txt)', 'txt'], ['Markdown (.md)', 'md'], ['Rich Text (.rtf)', 'rtf']]) {
-      await page.getByRole('menuitem', { name: 'File', exact: true }).click();
+      await (await edtrMenu(page,'File')).click();
       await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
       const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: label, exact: true }).click()]);
       const file = path.join(dir, 'notes.' + extension); await download.saveAs(file);

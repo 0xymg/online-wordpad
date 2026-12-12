@@ -4,6 +4,7 @@
  * story also carries live A4 TOC/REF/PAGEREF objects. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),JSZip=require('jszip');
 const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'edtr-note-sections-')),source=path.join(dir,'sections.html');
  const sec1='sec_'+ '1'.repeat(32),sec2='sec_'+ '2'.repeat(32),notes=['nte_'+ 'a'.repeat(32),'nte_'+ 'b'.repeat(32),'nte_'+ 'c'.repeat(32)],target1='tgt_'+ 'd'.repeat(32),target2='tgt_'+ 'e'.repeat(32),toc='fld_'+ 'f'.repeat(32);
@@ -31,7 +32,7 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    assert.equal(flatten(doc).filter(node=>node.attrs?.toc).length,1);assert.equal(doc.content.filter(node=>node.attrs?.tocOwnerId).length,2);const fields=flatten(doc).filter(node=>node.type==='reference_field');assert.ok(fields.length>=4);assert.ok(fields.every(node=>node.attrs.status==='ok'),'A4 fields remain settled');
   };
   const before=await snapshot();checkGraph(before);await fs.writeFile(path.join(dir,'before.json'),JSON.stringify(before,null,2));
-  await page.getByRole('menuitem',{name:'File',exact:true}).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const[download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click()]);const out=path.join(dir,'section-endnotes.docx');await download.saveAs(out);
+  await (await edtrMenu(page,'File')).click();await page.getByRole('menuitem',{name:'Export',exact:true}).hover();const[download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('menuitem',{name:'Word (.docx)',exact:true}).click()]);const out=path.join(dir,'section-endnotes.docx');await download.saveAs(out);
   const zip=await JSZip.loadAsync(await fs.readFile(out)),main=await zip.file('word/document.xml').async('string'),endnotes=await zip.file('word/endnotes.xml').async('string'),settings=await zip.file('word/settings.xml').async('string');
   for(let i=1;i<=3;i++){assert.ok(!main.includes(`NOTE_${i}_PARAGRAPH`)&&!main.includes(`NOTE_${i}_LIST_TERMINAL`),'projected body is not exported into main story');assert.equal((endnotes.match(new RegExp(`NOTE_${i}_PARAGRAPH`,'g'))||[]).length,1);assert.equal((endnotes.match(new RegExp(`NOTE_${i}_LIST_TERMINAL`,'g'))||[]).length,1);}
   assert.equal((main.match(/<w:endnoteReference\b/g)||[]).length,3);assert.ok(!main.includes('EDTRNote')&&!main.includes('STALE_REFERENCE'),'temporary markers/stale reference caches are absent');assert.match(settings,/<w:endnotePr[\s>]/);assert.match(settings,/w:val="sectEnd"/);assert.match(settings,/w:val="eachSect"/);

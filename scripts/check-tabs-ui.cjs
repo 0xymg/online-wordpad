@@ -2,6 +2,7 @@
 /** Isolated tabs dialog/ruler/style-draft UI regression; no user documents. */
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
  const base = process.env.BASE_URL || 'http://localhost:3107', mod = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -11,7 +12,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await page.goto(base + '/pad'); const editor = page.locator('.ProseMirror'); await editor.waitFor(); await page.locator('.editor-shell > div[aria-hidden="true"]').waitFor({ state: 'hidden' }); await editor.fill('Alpha'); await editor.press('End'); await editor.press('Enter'); await editor.pressSequentially('Beta');
   const paragraphs = editor.locator('p');
   const tabs = async index => JSON.parse(await paragraphs.nth(index).getAttribute('data-edtr-paragraph') || '{}').tabs || [];
-  async function openTabs() { await page.getByRole('menuitem', { name: 'Format', exact: true }).click(); await page.getByRole('menuitem', { name: 'Tab stops…', exact: true }).click(); return page.getByRole('dialog', { name: 'Tab stops', exact: true }); }
+  async function openTabs() { await (await edtrMenu(page,'Format')).click(); await page.getByRole('menuitem', { name: 'Tab stops…', exact: true }).click(); return page.getByRole('dialog', { name: 'Tab stops', exact: true }); }
   async function setStop(dialog, position, alignment = 'left', leader = 'none') {
    await dialog.getByRole('spinbutton', { name: 'Position (cm)', exact: true }).fill(position);
    await dialog.getByRole('combobox', { name: 'Alignment', exact: true }).selectOption(alignment);
@@ -46,7 +47,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await page.getByRole('combobox', { name: 'New tab alignment', exact: true }).selectOption('center');
   await page.mouse.click(start.x + 80, trackBox.y + trackBox.height - 5); assert.ok((await tabs(1)).some(stop => stop.alignment === 'center'));
   // Style tabs edit the local draft. Neither child Apply nor parent Cancel saves it.
-  async function openStyles() { await page.getByRole('menuitem', { name: 'Format', exact: true }).click(); await page.getByRole('menuitem', { name: 'Manage styles…', exact: true }).click(); return page.getByRole('dialog', { name: 'Manage styles', exact: true }); }
+  async function openStyles() { await (await edtrMenu(page,'Format')).click(); await page.getByRole('menuitem', { name: 'Manage styles…', exact: true }).click(); return page.getByRole('dialog', { name: 'Manage styles', exact: true }); }
   let styles = await openStyles(); await styles.getByRole('button', { name: 'New style', exact: true }).click(); await styles.getByRole('textbox', { name: 'Style name', exact: true }).fill('Tabs draft');
   await styles.getByRole('button', { name: 'Edit style tab stops', exact: true }).click(); dialog = page.getByRole('dialog', { name: 'Tab stops', exact: true }); await setStop(dialog, '3.81', 'center'); await apply(dialog);
   assert.equal(await styles.getByRole('textbox', { name: 'Style name', exact: true }).inputValue(), 'Tabs draft'); await styles.getByRole('button', { name: 'Cancel', exact: true }).click();

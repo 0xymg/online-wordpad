@@ -1251,6 +1251,7 @@ export default function Editor({
   const findInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const saveFailed = showSaveStatus && saveStatus === "error";
   const pendingSaveRef = useRef<{ id: string; state: EditorState } | null>(null);
   const [linkDialog, setLinkDialog] = useState<{ mode: "link" | "image"; value: string } | null>(null);
   const [spellcheckOn, setSpellcheckOn] = useState(true);
@@ -4217,17 +4218,20 @@ export default function Editor({
           <span className="text-sm font-bold tracking-tight text-muted-foreground">EDTR</span>
           <span className="text-xs font-semibold tracking-wider text-muted-foreground">DOCS</span>
         </div>}
+        {/* Beside Word's zoom the bar keeps one line; a save failure takes the room of the
+            paragraph type, section and character count, so it is never clipped */}
         <div className="relative z-10 flex items-center justify-between gap-2 whitespace-nowrap">
           <div className="flex min-w-0 items-center gap-2 overflow-hidden text-muted-foreground">
-            <span className="max-[520px]:hidden"><span className="font-medium text-foreground">{docInfo.selectedType}</span></span>
-            <button type="button" onClick={showSectionLayout} className="max-[520px]:hidden hover:text-foreground" title={sectionLabels(locale).title}>{sectionLabels(locale).sectionName(viewRef.current ? activeSection(viewRef.current.state) + 1 : 1)}</button>
+            <span className={cn("max-[520px]:hidden", zoomSlider && "max-[959px]:hidden", zoomSlider && saveFailed && "hidden")}><span className="font-medium text-foreground">{docInfo.selectedType}</span></span>
+            <button type="button" onClick={showSectionLayout} className={cn("max-[520px]:hidden hover:text-foreground", zoomSlider && "max-[959px]:hidden", zoomSlider && saveFailed && "hidden")} title={sectionLabels(locale).title}>{sectionLabels(locale).sectionName(viewRef.current ? activeSection(viewRef.current.state) + 1 : 1)}</button>
             <span>{t.status.words}: <span className="font-medium text-foreground">{docInfo.words}</span></span>
-            <span className={cn("max-[520px]:hidden", zoomSlider && "max-[959px]:hidden")}>{t.status.chars}: <span className="font-medium text-foreground">{docInfo.characters}</span></span>
+            <span className={cn("max-[520px]:hidden", zoomSlider && "max-[959px]:hidden", zoomSlider && saveFailed && "hidden")}>{t.status.chars}: <span className="font-medium text-foreground">{docInfo.characters}</span></span>
             {showSaveStatus && saveStatus !== "idle" && (
               <>
+                {/* Beside Word's zoom the long form needs a wide window */}
                 <span
                   className={cn(
-                    "max-[520px]:hidden",
+                    zoomSlider ? "max-[1279px]:hidden" : "max-[520px]:hidden",
                     saveStatus === "error" ? "font-medium text-destructive" : "text-muted-foreground"
                   )}
                 >
@@ -4238,7 +4242,7 @@ export default function Editor({
                 {/* Compact form for narrow screens — save failures must stay visible on phones. */}
                 <span
                   className={cn(
-                    "hidden max-[520px]:inline",
+                    zoomSlider ? "hidden max-[1279px]:inline" : "hidden max-[520px]:inline",
                     saveStatus === "error" ? "font-medium text-destructive" : "text-muted-foreground"
                   )}
                 >

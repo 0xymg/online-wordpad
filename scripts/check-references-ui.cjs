@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {edtrMenu}=require('./lib/edtr-menu.cjs');
 (async () => {
  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'edtr-references-ui-'));
  const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
@@ -17,12 +18,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await fs.writeFile(source, '<p>CONTENTS HERE</p><h1>Alpha heading</h1><p>Bookmark words and body.</p><hr data-page-break="true"><h1>Beta heading</h1><h2>Beta detail</h2><p>INSERT HERE</p>');
   await page.locator('input[type=file][accept*=".docx"]').setInputFiles(source);
   await editor.getByText('Beta heading', { exact: true }).waitFor(); await page.locator('.editor-shell > div[aria-hidden=true]').waitFor({ state: 'hidden' });
-  async function open(label, title = label) { await page.getByRole('menuitem', { name: 'Insert', exact: true }).click(); await page.getByRole('menuitem', { name: label + '…', exact: true }).click(); const d = page.getByRole('dialog', { name: title, exact: true }); await d.waitFor(); return d; }
+  async function open(label, title = label) { await (await edtrMenu(page,'Insert')).click(); await page.getByRole('menuitem', { name: label + '…', exact: true }).click(); const d = page.getByRole('dialog', { name: title, exact: true }); await d.waitFor(); return d; }
   let d = await open('Cross-reference');
   await d.evaluate(el => { let fiber = el[Object.keys(el).find(key => key.startsWith('__reactFiber$'))]; while (fiber && fiber.memoizedProps?.view?.dom !== document.querySelector('.editor-shell .ProseMirror[contenteditable=true]')) fiber = fiber.return; if (!fiber?.memoizedProps?.view) throw Error('View missing'); window.__refView = fiber.memoizedProps.view; window.__refTextSelection = window.__refView.state.selection.constructor; });
   await d.getByRole('button', { name: 'Cancel', exact: true }).click();
   async function selectText(text, length = 0) { await page.evaluate(({ text, length }) => { const v = window.__refView; let at; v.state.doc.descendants((node, pos) => { if (node.attrs.tocOwnerId) return false; if (at === undefined && node.isText && node.text.includes(text)) at = pos + node.text.indexOf(text); }); if (at === undefined) throw Error('Text missing ' + text); v.dispatch(v.state.tr.setSelection(window.__refTextSelection.create(v.state.doc, at, at + length)).scrollIntoView()); v.focus(); }, { text, length }); }
-  async function update() { const before=await page.evaluate(() => window.__refReady); await page.getByRole('menuitem', { name: 'Insert', exact: true }).click(); await page.getByRole('menuitem', { name: 'Update references', exact: true }).click(); await page.waitForFunction(before => window.__refReady > before && !document.querySelector('.editor-shell .ProseMirror[data-reference-layout-error]') && !document.querySelector('.editor-shell [data-edtr-reference][data-status=pending]'), before); }
+  async function update() { const before=await page.evaluate(() => window.__refReady); await (await edtrMenu(page,'Insert')).click(); await page.getByRole('menuitem', { name: 'Update references', exact: true }).click(); await page.waitForFunction(before => window.__refReady > before && !document.querySelector('.editor-shell .ProseMirror[data-reference-layout-error]') && !document.querySelector('.editor-shell [data-edtr-reference][data-status=pending]'), before); }
   await selectText('Bookmark words', 'Bookmark words'.length); d = await open('Bookmark'); await d.getByLabel('Bookmark name').fill('Useful words'); await d.getByRole('button', { name: 'Insert', exact: true }).click();
   assert.equal(await editor.locator('[data-edtr-bookmark=start]').count(), 1);
   await selectText('INSERT HERE'); d = await open('Cross-reference');
@@ -46,7 +47,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   await d.getByLabel('Target', { exact: true }).selectOption(captionId); await d.getByLabel('Show', { exact: true }).selectOption('number');
   await d.getByLabel('Target', { exact: true }).selectOption(betaId); assert.equal(await d.getByLabel('Show', { exact: true }).inputValue(), 'text');
   await d.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'File', exact: true }).click(); await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
+  await (await edtrMenu(page,'File')).click(); await page.getByRole('menuitem', { name: 'Export', exact: true }).hover();
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('menuitem', { name: 'PDF (.pdf)', exact: true }).click()]);
   const output = path.join(dir, 'references.pdf'); await download.saveAs(output);
   execFileSync(process.env.PDF_PYTHON || 'python3', ['-c', `
