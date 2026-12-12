@@ -320,6 +320,7 @@ export const zh: Dictionary = {
     home: "主页，文档与模板",
     documentTitle: "文档标题",
     renameDocument: "重命名文档",
+    menu: "菜单",
     logIn: "登录",
     logOut: "退出登录",
     account: "账户",

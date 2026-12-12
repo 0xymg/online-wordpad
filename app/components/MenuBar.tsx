@@ -8,7 +8,7 @@ import type { NoteKind } from "@/lib/document-notes";
 import { FOOTNOTE_EDITING_ENABLED } from "@/lib/note-features";
 import { noteLabels } from "@/lib/note-labels";
 
-import { memo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { memo, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { EditorEmbed } from "./editor-host";
 import {
@@ -37,7 +37,7 @@ import {
   mergeCells, splitCell, toggleHeaderRow, toggleHeaderColumn,
 } from "prosemirror-tables";
 import { setTextAlign, adjustIndent } from "@/lib/editor-commands";
-import { SignIn, House, PencilSimple, Check } from "./icons";
+import { SignIn, House, PencilSimple, Check, List } from "./icons";
 import { toast } from "./toast";
 import { MARGIN_PRESETS } from "@/lib/page-margins";
 import { useT, useLocale } from "./I18nProvider";
@@ -145,6 +145,10 @@ export interface MenuBarProps {
   titleBar?: boolean;
   /** Embed mode: the menus as one menu button in the host's bar (EditorEmbed.menu). */
   hostMenu?: EditorEmbed["menu"];
+  /** wordpad.info with the one-row toolbar (Mornin Docs' layout): no menu row; Home and the
+   *  menus under one menu button go into `menuSlot`, the start of the ribbon's tab row. */
+  menuInRibbon?: boolean;
+  menuSlot?: HTMLElement | null;
   /** Feature switches of an embedding host (default on). */
   canImport?: boolean;
   canExport?: boolean;
@@ -261,7 +265,7 @@ function MenuBar({
   pageNumbers, onPageNumbersChange, pageNumberFormat, onPageNumberFormatChange,
   isDark, onToggleDark,
   user, onLogin, onLogout, onOpenProfile,
-  embedded = false, titleBar = true, hostMenu, canImport = true, canExport = true, canExportPdf = true, canVersions = true, canTemplates = true,
+  embedded = false, titleBar = true, hostMenu, menuInRibbon = false, menuSlot = null, canImport = true, canExport = true, canExportPdf = true, canVersions = true, canTemplates = true,
 }: MenuBarProps) {
   const t = useT();
   const isMac = useSyncExternalStore(subscribePlatform, macPlatform, serverPlatform);
@@ -346,9 +350,10 @@ function MenuBar({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const restoreEditorAfterReferenceUpdate = useRef(false);
   const insertTriggerRef = useRef<HTMLButtonElement>(null);
-  const hosted = !!hostMenu;
+  const localMenu = menuInRibbon && !hostMenu;
+  const hosted = !!hostMenu || localMenu;
   const slot = useSyncExternalStore(hostMenu?.slot.subscribe ?? noSlot, hostMenu?.slot.getSnapshot ?? nullSlot, nullSlot);
-  const narrow = useSyncExternalStore(hostMenu ? subscribeNarrow : noSlot, hostMenu ? narrowNow : serverPlatform, serverPlatform);
+  const narrow = useSyncExternalStore(hosted ? subscribeNarrow : noSlot, hosted ? narrowNow : serverPlatform, serverPlatform);
 
   const goHome = () => {
     if (user || embedded) onShowHome();
@@ -812,12 +817,11 @@ function MenuBar({
     </>
   );
 
-  if (hosted) {
-    return slot
-      ? createPortal(
+  // The menus under one menu button: the host's (in its bar) or wordpad.info's own (in the ribbon)
+  const menuButton = (trigger: ReactElement) => (
           <Menubar className="h-auto border-0 bg-transparent p-0 shadow-none">
             <MenubarMenu>
-              <MenubarTrigger asChild>{hostMenu!.trigger}</MenubarTrigger>
+              <MenubarTrigger asChild>{trigger}</MenubarTrigger>
               <MenubarContent
                 className="w-[13rem]"
                 onCloseAutoFocus={(event) => {
@@ -833,11 +837,10 @@ function MenuBar({
                 <MenubarSubOffset value={narrow ? STACKED_SUB_OFFSET : undefined}>{menuGroups}</MenubarSubOffset>
               </MenubarContent>
             </MenubarMenu>
-          </Menubar>,
-          slot,
-        )
-      : null;
-  }
+          </Menubar>
+  );
+
+  if (hostMenu) return slot ? createPortal(menuButton(hostMenu.trigger), slot) : null;
 
   return (
     <div className="border-b border-border bg-card">
@@ -907,13 +910,27 @@ function MenuBar({
       </div>
       </div>
       </div>}
-      {/* Menu row stays available while the title bar is collapsed. */}
+      {/* Menu row stays available while the title bar is collapsed; with the one-row toolbar,
+          Home and the menu button head the ribbon's tab row instead, as in Mornin Docs. */}
+      {localMenu ? menuSlot && createPortal(
+        <>
+          <HomeBtn onClick={goHome} label={t.header.home} />
+          {menuButton(
+            <button type="button" aria-label={t.header.menu} title={t.header.menu} data-edtr-menu=""
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-foreground/70 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[state=open]:bg-accent data-[state=open]:text-accent-foreground">
+              <List size={17} aria-hidden="true" />
+            </button>
+          )}
+        </>,
+        menuSlot,
+      ) : (
       <Menubar className="h-8 rounded-none border-0 bg-transparent px-0">
       <div className="max-w-[800px] w-full mx-auto flex items-center gap-[15px]">
       <HomeBtn onClick={goHome} label={t.header.home} />
       {menuGroups}
       </div>
       </Menubar>
+      )}
     </div>
   );
 }

@@ -375,6 +375,8 @@ export default function ToolbarPreview() {
         onLinkAdd={() => {}}
         onImageAdd={() => {}}
         tick={tick}
+        // /pad's one-row toolbar (its tabs need the editor's menus, which the hero has not)
+        singleRow
       />
       <div className="flex justify-center bg-gray-100 px-6 py-8">
         <div

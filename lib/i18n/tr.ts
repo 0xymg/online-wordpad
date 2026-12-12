@@ -320,6 +320,7 @@ export const tr: Dictionary = {
     home: "Ana sayfa — belgeler ve şablonlar",
     documentTitle: "Belge başlığı",
     renameDocument: "Belgeyi yeniden adlandır",
+    menu: "Menü",
     logIn: "Giriş yap",
     logOut: "Çıkış yap",
     account: "Hesap",

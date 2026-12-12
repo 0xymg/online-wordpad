@@ -369,6 +369,7 @@ export const ar: Dictionary = {
     home: "الرئيسية — المستندات والقوالب",
     documentTitle: "عنوان المستند",
     renameDocument: "إعادة تسمية المستند",
+    menu: "القائمة",
     logIn: "تسجيل الدخول",
     logOut: "تسجيل الخروج",
     account: "الحساب",

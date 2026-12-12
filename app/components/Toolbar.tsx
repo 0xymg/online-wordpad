@@ -297,7 +297,9 @@ interface ToolbarProps {
   singleRow?: boolean;
   /** With `singleRow`: tabs over the row (File, Home, Insert, Layout, View); Home shows the
    *  toolbar's own groups, Insert its Insert group then `panel`, the others `panel` alone. */
-  ribbon?: { tab: RibbonTab; onTab: (tab: RibbonTab) => void; panel: React.ReactNode };
+  ribbon?: { tab: RibbonTab; onTab: (tab: RibbonTab) => void; panel: React.ReactNode;
+    /** Where wordpad.info's Home and menu button go: before the tabs (see MenuBar's menuSlot). */
+    leadRef?: (element: HTMLElement | null) => void };
   /** The emoji picker draws the system's emoji instead of loading images from a CDN. */
   nativeEmoji?: boolean;
 }
@@ -616,6 +618,7 @@ function Toolbar({
         // editor's focus, the arrow keys move along the tabs
         <div role="tablist" aria-label={t.view.toolbar} onKeyDown={onTabKey}
           className="flex h-8 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none]">
+          {ribbon.leadRef && <div ref={ribbon.leadRef} data-edtr-menu-slot="" className="me-1 flex shrink-0 items-center gap-0.5 border-e border-border/70 pe-1 empty:hidden" />}
           {RIBBON_TABS.map((tab) => (
             <button key={tab} type="button" role="tab" data-edtr-tab={tab} aria-selected={ribbon.tab === tab} tabIndex={ribbon.tab === tab ? 0 : -1}
               onMouseDown={(e) => { if (e.button === 0) e.preventDefault(); }}

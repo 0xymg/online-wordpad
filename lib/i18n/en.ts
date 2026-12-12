@@ -389,6 +389,7 @@ export const en = {
     home: "Home — documents and templates",
     documentTitle: "Document title",
     renameDocument: "Rename document",
+    menu: "Menu",
     logIn: "Log in",
     logOut: "Log out",
     account: "Account",
