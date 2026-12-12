@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source_sha256": "94420dc25611eabee1129ca01fc41b5714811a4d1f0e8d3287b13f33f4212d00",
-  "app_pdf_sha256": "31834155c83ccfb753c025febe5d45b6576f0e679c4188c085c0014aa8f8ade5",
+  "app_pdf_sha256": "e28fc66b5fd410b168d930af510434c16cee0074877c71dc24b7a85545d8a072",
   "app_pdf_bytes": 1342106,
   "base_url": "http://localhost:3107",
   "browser_version": "159.0.8154.58",
-  "captured_at": "2026-12-12T05:50:46.380Z",
+  "captured_at": "2026-12-12T06:34:13.829Z",
   "actual_fonts": [
     {
       "profile": 1,
