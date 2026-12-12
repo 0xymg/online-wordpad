@@ -1397,7 +1397,8 @@ export default function Editor({
 
   // features.zoomSlider: Word's zoom in the status bar. A zoom change keeps the point at the
   // middle of the editor's view where it was (the share of the scroll height above it).
-  const zoomSlider = embed?.features?.zoomSlider === true;
+  // wordpad.info itself (no host) has it as Mornin Docs does; a host turns it on.
+  const zoomSlider = embed ? embed.features?.zoomSlider === true : true;
   const zoomAnchor = useRef<number | null>(null);
   const applyZoom = useCallback((zoom: number) => {
     const shell = editorShellRef.current;
