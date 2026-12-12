@@ -368,7 +368,7 @@ export default function ToolbarPreview() {
   return (
     // The hero's toolbar stays one row: what doesn't fit wraps into a clipped second line, so the
     // row ends on a whole icon instead of leaving a lone one below or cutting one in half
-    <div className="[&_[data-edtr-toolbar=row]]:max-h-[2.625rem] [&_[data-edtr-toolbar=row]]:overflow-hidden">
+    <div className="[&_[data-edtr-toolbar=row]]:max-h-[2.625rem] [&_[data-edtr-toolbar=row]]:overflow-clip">
       <Toolbar
         viewRef={viewRef}
         schema={mySchema}
