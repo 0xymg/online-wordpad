@@ -92,8 +92,11 @@ const boxHtml = `<p>Locale fixture</p><p>Anchor <span data-edtr-textbox="${JSON.
   await step("arToPadCarriesArabic", async () => {
     await page.goto(`${base}/pad`); await ready(page)
     const h = await html(page)
-    const fileAr = await (await edtrMenu(page,'File')).count()
-    return { ok: h.lang === "ar" && h.dir === "rtl" && fileAr === 0 && (await cookie(context)) === "ar", detail: `${JSON.stringify(h)}; English File menu ${fileAr}; cookie ${await cookie(context)}` }
+    // The menu opens with the Arabic File entry; the English one must not be among its entries.
+    const arabicFile = await (await edtrMenu(page, "ملف")).count()
+    const fileAr = await page.getByRole("menuitem", { name: "File", exact: true }).filter({ visible: true }).count()
+    await page.keyboard.press("Escape")
+    return { ok: h.lang === "ar" && h.dir === "rtl" && arabicFile === 1 && fileAr === 0 && (await cookie(context)) === "ar", detail: `${JSON.stringify(h)}; Arabic File menu ${arabicFile}; English File menu ${fileAr}; cookie ${await cookie(context)}` }
   })
   await step("leavingArOnSwitch", async () => {
     await page.goto(`${base}/ar`); await page.waitForTimeout(2000)
