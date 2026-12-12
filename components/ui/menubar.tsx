@@ -250,6 +250,8 @@ function MenubarSubContent({
   ...props
 }: React.ComponentProps<typeof MenubarPrimitive.SubContent>) {
   const contextOffset = React.useContext(SubOffsetContext)
+  const stacked = (sideOffset ?? contextOffset ?? 0) < 0
+  const contentRef = React.useRef<HTMLDivElement>(null)
   // In a portal, as the top-level menus are: inside its parent menu (overflow: hidden, and a
   // scrolling submenu) the part of it beside the parent would be clipped away.
   return (
@@ -257,6 +259,15 @@ function MenubarSubContent({
     <MenubarPrimitive.SubContent
       data-slot="menubar-sub-content"
       sideOffset={sideOffset ?? contextOffset}
+      ref={contentRef}
+      // Stacked over its parent (a negative offset), the submenu covers its own trigger: a pointer
+      // that reached the trigger moving away from the submenu's side counts as leaving it, and the
+      // parent menu takes the focus back as the submenu appears. That must not close it; focus on
+      // another entry (a sibling submenu, a command) still does.
+      onFocusOutside={stacked ? (event) => {
+        const target = event.target instanceof HTMLElement ? event.target : null, id = contentRef.current?.id;
+        if (target && id && (target.getAttribute("aria-controls") === id || (target.getAttribute("role") === "menu" && target.querySelector(`[aria-controls="${id}"]`)))) event.preventDefault();
+      } : undefined}
       className={cn(
         "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded-md border p-1 shadow-lg",
         className
