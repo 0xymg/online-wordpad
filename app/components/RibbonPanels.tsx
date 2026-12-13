@@ -1,9 +1,10 @@
 "use client";
 
 /*
- * The one-row toolbar's tabs other than Home (features.compactToolbar): File,
- * Insert (after the toolbar's own Insert group), Layout and View, as Mornin
- * Sheets' ribbon shows its tabs. Every control calls a handler the editor
+ * The one-row toolbar's tabs other than Home (features.compactToolbar): Insert
+ * (after the toolbar's own Insert group), Layout and View, as Mornin Sheets'
+ * ribbon shows its tabs; and the File menu, which drops down from the start of
+ * the tab row instead of filling the row (tab "file"). Every control calls a handler the editor
  * already gives the menus (MenuBar), and shows only when the menu shows it:
  * the same embed switches (canImport, canExport, canExportPdf, canVersions,
  * Picture from URL only with remote images). Nothing here is new command
@@ -13,9 +14,10 @@
  * row, so the row's wrapping (whole groups onto new rows, separators at a row's
  * edge hidden) treats them like the Home groups.
  */
-import { useRef, type ReactNode } from "react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub,
+  DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { MARGIN_PRESETS } from "@/lib/page-margins";
@@ -24,10 +26,11 @@ import { textBoxLabels } from "@/lib/text-box-i18n";
 import { CaretDown } from "./icons";
 import { useT, useLocale } from "./I18nProvider";
 import {
-  LINE_SPACINGS, PAGE_NUMBER_FORMATS, PAGE_NUMBER_POSITIONS, SPELL_LANGS, SYMBOLS, ZOOM_LEVELS, type MenuBarProps,
+  LINE_SPACINGS, PAGE_NUMBER_FORMATS, PAGE_NUMBER_POSITIONS, SPELL_LANGS, SYMBOLS, ZOOM_LEVELS, narrowNow, subscribeNarrow,
+  type MenuBarProps,
 } from "./MenuBar";
 
-import type { RibbonTab } from "./ribbon-tabs";
+import { RIBBON_TAB_CLASS, type RibbonTab } from "./ribbon-tabs";
 
 export type RibbonPanelProps = Pick<MenuBarProps,
   | "viewRef" | "onShowHome" | "onOpenFile" | "onSave" | "onShowVersions" | "onRenameDoc" | "onExport" | "onPrint"
@@ -39,7 +42,12 @@ export type RibbonPanelProps = Pick<MenuBarProps,
   | "showImageLayers" | "onToggleImageLayers" | "spellcheckOn" | "onToggleSpellcheck" | "spellLang" | "onSpellLangChange"
   | "focusMode" | "onToggleFocusMode" | "readingAloud" | "onToggleReadAloud"
   | "canImport" | "canExport" | "canExportPdf" | "canVersions"
-> & { tab: Exclude<RibbonTab, "home"> };
+> & { tab: Exclude<RibbonTab, "home"> | "file" };
+
+// The File menu is 15rem (240px) wide; on a phone its Export submenu opens over it, 24px in,
+// as the ☰ menu's submenus do: beside it there is no room
+const FILE_SUB_STACKED = -216;
+const wideNow = () => false;
 
 // Sheets' ToolButton with text: 28 px, md radius, the label as the control
 const RB = cn(
@@ -98,39 +106,46 @@ export default function RibbonPanel(p: RibbonPanelProps) {
   };
   const drop = (label: string, children: ReactNode) => <Drop label={label} onClosed={onClosed}>{children}</Drop>;
   const section = sectionLabels(locale);
+  const narrow = useSyncExternalStore(subscribeNarrow, narrowNow, wideNow);
 
+  // File: a menu under a tab-like button before the tabs, never a row of its own
   if (p.tab === "file") return (
-    <>
-      <Group label={t.menu.file}>
-        <Cmd label={t.file.home} onClick={p.onShowHome} />
-        {p.canImport !== false && <Cmd label={t.file.open} onClick={p.onOpenFile} />}
-        <Cmd label={t.file.saveNow} onClick={p.onSave} />
-        {p.canVersions !== false && <Cmd label={t.file.versionHistory} onClick={p.onShowVersions} />}
-        <Cmd label={t.file.rename} onClick={p.onRenameDoc} />
-      </Group>
-      {p.canExport !== false && <>
-        <Sep />
-        <Group label={t.file.export}>
-          {drop(t.file.export, <>
-            <DropdownMenuItem onSelect={() => p.onExport("docx")}>{t.file.exportDocx}</DropdownMenuItem>
-            {p.canExportPdf !== false && <DropdownMenuItem onSelect={() => p.onExport("pdf")}>{t.file.exportPdf}</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => p.onExport("rtf")}>{t.file.exportRtf}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => p.onExport("html")}>{t.file.exportHtml}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => p.onExport("md")}>{t.file.exportMd}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => p.onExport("txt")}>{t.file.exportTxt}</DropdownMenuItem>
-          </>)}
-        </Group>
-      </>}
-      <Sep />
-      <Group label={t.file.print}>
-        <Cmd label={t.file.print} onClick={() => p.onPrint?.()} />
-        <Cmd label={t.file.printHeaderFooter} pressed={p.printHeaderFooter} onClick={p.onTogglePrintHeaderFooter} />
-      </Group>
-      <Sep />
-      <Group label={t.file.deleteDoc}>
-        <Cmd label={t.file.deleteDoc} onClick={p.onDeleteDoc} />
-      </Group>
-    </>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" data-edtr-file-menu="" className={cn(RIBBON_TAB_CLASS, "hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground")}
+          onMouseDown={(e) => { if (e.button === 0) e.preventDefault(); }}>
+          {t.menu.file}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-[15rem] max-w-[calc(100vw-2rem)] max-h-[min(70dvh,560px)] overflow-y-auto" onCloseAutoFocus={onClosed}>
+        <DropdownMenuItem onSelect={toDialog(p.onShowHome)}>{t.file.home}</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {p.canImport !== false && <DropdownMenuItem onSelect={toDialog(p.onOpenFile)}>{t.file.open}</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={p.onSave}>{t.file.saveNow}</DropdownMenuItem>
+        {p.canVersions !== false && <DropdownMenuItem onSelect={toDialog(p.onShowVersions)}>{t.file.versionHistory}</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={toDialog(p.onRenameDoc)}>{t.file.rename}</DropdownMenuItem>
+        {p.canExport !== false && <>
+          <DropdownMenuSeparator />
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>{t.file.export}</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent sideOffset={narrow ? FILE_SUB_STACKED : undefined} className="max-w-[calc(100vw-2rem)]">
+              <DropdownMenuItem onSelect={() => p.onExport("docx")}>{t.file.exportDocx}</DropdownMenuItem>
+              {p.canExportPdf !== false && <DropdownMenuItem onSelect={() => p.onExport("pdf")}>{t.file.exportPdf}</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => p.onExport("rtf")}>{t.file.exportRtf}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => p.onExport("html")}>{t.file.exportHtml}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => p.onExport("md")}>{t.file.exportMd}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => p.onExport("txt")}>{t.file.exportTxt}</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </>}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={toDialog(() => p.onPrint?.())}>{t.file.print}</DropdownMenuItem>
+        <DropdownMenuCheckboxItem checked={!!p.printHeaderFooter} onSelect={(e) => e.preventDefault()}
+          onCheckedChange={() => p.onTogglePrintHeaderFooter()}>{t.file.printHeaderFooter}</DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={toDialog(p.onDeleteDoc)}>{t.file.deleteDoc}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   if (p.tab === "insert") return (

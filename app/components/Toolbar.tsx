@@ -17,7 +17,7 @@ import { undo, redo } from "prosemirror-history";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import ColorPicker from "./ColorPicker";
-import { RIBBON_TABS, type RibbonTab } from "./ribbon-tabs";
+import { RIBBON_TABS, RIBBON_TAB_CLASS, type RibbonTab } from "./ribbon-tabs";
 import { AccentImageSquare, AccentListBullets, AccentListNumbers, AccentSmiley, AccentTextIndent, AccentTextOutdent } from "./toolbar-accents";
 import { ensureEditorFont } from "@/lib/editor-fonts";
 import { DEFAULT_DOCUMENT_FONT, DEFAULT_DOCUMENT_FONT_CSS, primaryDocumentFont } from "@/lib/document-font";
@@ -295,9 +295,10 @@ interface ToolbarProps {
   /** One row of small controls, full width, no group labels (features.compactToolbar). It is
    *  already as small as `compact` makes the bar, so scrolling changes nothing. */
   singleRow?: boolean;
-  /** With `singleRow`: tabs over the row (File, Home, Insert, Layout, View); Home shows the
-   *  toolbar's own groups, Insert its Insert group then `panel`, the others `panel` alone. */
-  ribbon?: { tab: RibbonTab; onTab: (tab: RibbonTab) => void; panel: React.ReactNode;
+  /** With `singleRow`: tabs over the row (Home, Insert, Layout, View) after the File menu
+   *  (`fileMenu`, a button that drops its commands down); Home shows the toolbar's own groups,
+   *  Insert its Insert group then `panel`, the others `panel` alone. */
+  ribbon?: { tab: RibbonTab; onTab: (tab: RibbonTab) => void; panel: React.ReactNode; fileMenu?: React.ReactNode;
     /** Where wordpad.info's Home and menu button go: before the tabs (see MenuBar's menuSlot). */
     leadRef?: (element: HTMLElement | null) => void };
   /** The emoji picker draws the system's emoji instead of loading images from a CDN. */
@@ -598,7 +599,7 @@ function Toolbar({
   // One row: Mornin Sheets' ribbon density (28 px controls in a bordered strip, full width,
   // left-aligned); md radii on every control. A narrow bar wraps whole groups onto more rows.
   const tabName = (tab: RibbonTab) =>
-    tab === "file" ? t.menu.file : tab === "home" ? t.toolbar.tabHome : tab === "insert" ? t.menu.insert : tab === "layout" ? t.toolbar.tabLayout : t.menu.view;
+    tab === "home" ? t.toolbar.tabHome : tab === "insert" ? t.menu.insert : tab === "layout" ? t.toolbar.tabLayout : t.menu.view;
   const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!ribbon || (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End")) return;
     e.preventDefault();
@@ -618,13 +619,14 @@ function Toolbar({
         {ribbon.leadRef && <div ref={ribbon.leadRef} data-edtr-menu-slot="" className="ms-1 flex shrink-0 items-center gap-0.5 border-e border-border/70 pe-1 empty:hidden" />}
         {/* Sheets' tab strip: plain tabs, the selected one bold with a bar; a click keeps the
             editor's focus, the arrow keys move along the tabs */}
+        {ribbon.fileMenu && <div className="flex shrink-0 items-center ps-1">{ribbon.fileMenu}</div>}
         <div role="tablist" aria-label={t.view.toolbar} onKeyDown={onTabKey}
           className="flex h-8 min-w-0 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none]">
           {RIBBON_TABS.map((tab) => (
             <button key={tab} type="button" role="tab" data-edtr-tab={tab} aria-selected={ribbon.tab === tab} tabIndex={ribbon.tab === tab ? 0 : -1}
               onMouseDown={(e) => { if (e.button === 0) e.preventDefault(); }}
               onClick={() => ribbon.onTab(tab)}
-              className="relative h-7 shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 text-[0.8125rem] text-foreground/80 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:px-2.5 aria-selected:font-semibold aria-selected:text-foreground aria-selected:after:absolute aria-selected:after:inset-x-2 md:aria-selected:after:inset-x-2.5 aria-selected:after:-bottom-0.5 aria-selected:after:h-[3px] aria-selected:after:rounded-full aria-selected:after:bg-primary aria-selected:after:content-['']">
+              className={`${RIBBON_TAB_CLASS} aria-selected:font-semibold aria-selected:text-foreground aria-selected:after:absolute aria-selected:after:inset-x-2 md:aria-selected:after:inset-x-2.5 aria-selected:after:-bottom-0.5 aria-selected:after:h-[3px] aria-selected:after:rounded-full aria-selected:after:bg-primary aria-selected:after:content-['']`}>
               {tabName(tab)}
             </button>
           ))}

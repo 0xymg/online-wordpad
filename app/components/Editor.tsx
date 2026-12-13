@@ -71,7 +71,7 @@ import "./text-box.css";
 import { insertTextBox } from "@/lib/text-box";
 import { createTextBoxNodeView } from "@/lib/text-box-node-view";
 import Toolbar from "./Toolbar";
-import type { RibbonTab } from "./ribbon-tabs";
+import { RIBBON_TAB_CLASS, type RibbonTab } from "./ribbon-tabs";
 import ZoomControl, { fitZoom } from "./ZoomControl";
 // The tabs' panels load only in a host that turns them on (features.compactToolbar). Once
 // fetched (on mount) they render directly: React.lazy alone would leave a tab empty for a
@@ -3788,12 +3788,9 @@ export default function Editor({
           tick={tick}
           compact={chromeCollapsed}
           singleRow={compactToolbar}
-          ribbon={compactToolbar ? {
-            tab: ribbonTab,
-            onTab: setRibbonTab,
-            leadRef: menuInRibbon ? setRibbonMenuSlot : undefined,
-            // The menus' handlers and switches (see <MenuBar> above), for the tabs other than Home
-            panel: ribbonTab === "home" ? null : <Suspense fallback={null}><RibbonPanelView tab={ribbonTab}
+          ribbon={compactToolbar ? (() => {
+            // The menus' handlers and switches (see <MenuBar> above), for the File menu and the tabs other than Home
+            const panelFor = (tab: Exclude<RibbonTab, "home"> | "file") => <RibbonPanelView tab={tab}
               viewRef={viewRef} onShowHome={user || embed ? showHome : goLanding} onOpenFile={openFileDialog} onSave={saveNow}
               onShowVersions={hostVersions ? openHostVersions : openVersions} onRenameDoc={renameActiveDoc}
               onExport={exportActive} onPrint={handlePrint} printHeaderFooter={printHeaderFooter}
@@ -3810,8 +3807,16 @@ export default function Editor({
               spellcheckOn={spellcheckOn} onToggleSpellcheck={toggleSpellcheck} spellLang={spellLang} onSpellLangChange={changeSpellLang}
               focusMode={focusMode} onToggleFocusMode={toggleFocusMode} readingAloud={readingAloud} onToggleReadAloud={toggleReadAloud}
               canImport={canImport} canExport={canExport} canExportPdf={canExportPdf} canVersions={canVersions}
-            /></Suspense>,
-          } : undefined}
+            />;
+            return {
+              tab: ribbonTab,
+              onTab: setRibbonTab,
+              leadRef: menuInRibbon ? setRibbonMenuSlot : undefined,
+              // until the panels' chunk is in (fetched on mount), a still button holds File's place
+              fileMenu: <Suspense fallback={<button type="button" disabled className={RIBBON_TAB_CLASS}>{t.menu.file}</button>}>{panelFor("file")}</Suspense>,
+              panel: ribbonTab === "home" ? null : <Suspense fallback={null}>{panelFor(ribbonTab)}</Suspense>,
+            };
+          })() : undefined}
           nativeEmoji={embed?.features?.emojiImages === false}
         />
       )}

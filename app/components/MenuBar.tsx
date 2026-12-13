@@ -175,12 +175,12 @@ const noSlot = () => () => {};
 const nullSlot = () => null;
 // A phone: no room beside the host's menu for a submenu, so each one opens over its parent, 24px in.
 const NARROW = "(max-width: 639px)";
-const subscribeNarrow = (onChange: () => void) => {
+export const subscribeNarrow = (onChange: () => void) => {
   const m = window.matchMedia(NARROW);
   m.addEventListener("change", onChange);
   return () => m.removeEventListener("change", onChange);
 };
-const narrowNow = () => window.matchMedia(NARROW).matches;
+export const narrowNow = () => window.matchMedia(NARROW).matches;
 const STACKED_SUB_OFFSET = -184; // the host menu's 13rem (208px) less 24px
 
 /** One of the seven menus: its own menu in the menu row, or a submenu of the host's menu button. */
