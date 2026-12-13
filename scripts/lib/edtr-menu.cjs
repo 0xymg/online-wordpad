@@ -4,6 +4,9 @@
 // first when that entry is not showing (an entry of an open menu with the same name is taken as
 // it is).
 async function edtrMenu(page, name) {
+  // a viewport just changed (a check going to phone width) folds the row under the ☰ on the next
+  // render: let it land before choosing between the row and the ☰
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const item = page.getByRole('menuitem', { name, exact: true })
   // the menu row: its triggers are menu items of the menu bar itself
   const top = page.locator('[data-edtr-menu-row] [role=menubar] > [role=menuitem]').filter({ hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
