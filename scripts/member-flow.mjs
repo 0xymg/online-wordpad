@@ -191,16 +191,17 @@ await step("preferencesSave", async () => {
   return { ok: dark === "dark" && light === "light", detail: `theme ${dark} then ${light}` }
 })
 
-// wordpad.info keeps its menus under the ribbon's ☰ button; with the toolbar hidden the menu row
-// comes back. A member's hidden toolbar is saved and must still bring the menu row after a reload.
+// wordpad.info shows its menu row over the grouped toolbar (a phone folds the menus under ☰),
+// with or without the toolbar. A member's hidden toolbar is saved and stays hidden after a reload.
 await step("hiddenToolbarReload", async () => {
   const layout = () => page.evaluate(() => ({
     button: !!document.querySelector("[data-edtr-menu]"),
     row: [...document.querySelectorAll("[role=menubar] [role=menuitem]")].some((e) => e.textContent === "View" && e.getClientRects().length > 0),
+    toolbar: !!document.querySelector("[data-edtr-toolbar=grouped]"),
     tabs: !!document.querySelector("[role=tablist]"),
   }))
-  const toggle = async (viaRow) => {
-    await (viaRow ? page.getByRole("menuitem", { name: "View", exact: true }) : await edtrMenu(page, "View")).click()
+  const toggle = async () => {
+    await (await edtrMenu(page, "View")).click()
     await page.getByRole("menuitemcheckbox", { name: /Toolbar/ }).first().click()
     await page.waitForTimeout(3000)
   }
@@ -209,16 +210,18 @@ await step("hiddenToolbarReload", async () => {
   let ok = true
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
+    const phone = width < 640
+    const menus = (l) => l.button === phone && l.row === !phone && !l.tabs
     const start = await layout()
-    await toggle(false)
+    await toggle()
     const off = await layout(), savedOff = await stored()
     await page.reload(); await ready(); await page.waitForTimeout(1500)
     const reloaded = await layout()
-    await toggle(true)
+    await toggle()
     const on = await layout(), savedOn = await stored()
-    ok &&= start.button && !start.row && start.tabs && !off.button && off.row && !off.tabs && savedOff === false
-      && !reloaded.button && reloaded.row && !reloaded.tabs && on.button && !on.row && on.tabs && savedOn === true
-    seen.push(`${width}: ☰ ${start.button}→${off.button}→reload ${reloaded.button}→${on.button}, row after reload ${reloaded.row}, saved ${savedOff}/${savedOn}`)
+    ok &&= [start, off, reloaded, on].every(menus) && start.toolbar && !off.toolbar && savedOff === false
+      && !reloaded.toolbar && on.toolbar && savedOn === true
+    seen.push(`${width}: toolbar ${start.toolbar}→${off.toolbar}→reload ${reloaded.toolbar}→${on.toolbar}, menus ${phone ? "☰" : "row"} ${[start, off, reloaded, on].every(menus)}, saved ${savedOff}/${savedOn}`)
   }
   await page.setViewportSize({ width: 1440, height: 950 })
   return { ok, detail: seen.join("; ") }

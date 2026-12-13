@@ -1,9 +1,17 @@
-// wordpad.info's menus (File, Edit, View, Insert, Format, Table, Help) sit under one menu button
-// at the start of the ribbon's tab row, as in Mornin Docs. edtrMenu(page, name) is the menu `name`
-// as a locator to click: it opens the menu button first when that entry is not showing (an entry
-// of an open menu with the same name is taken as it is).
+// wordpad.info's menus (File, Edit, View, Insert, Format, Table, Help): a menu row over the
+// toolbar, or on a phone one menu button holding them. edtrMenu(page, name) is the menu `name` as
+// a locator to click: the row's own entry when the row shows; otherwise it opens the menu button
+// first when that entry is not showing (an entry of an open menu with the same name is taken as
+// it is).
 async function edtrMenu(page, name) {
   const item = page.getByRole('menuitem', { name, exact: true })
+  // the menu row: its triggers are menu items of the menu bar itself
+  const top = page.locator('[data-edtr-menu-row] [role=menubar] > [role=menuitem]').filter({ hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+  if (await top.evaluateAll((els) => els.some((el) => el.getClientRects().length > 0))) {
+    // an entry of an open menu with this name (a submenu) wins over the row's trigger
+    const open = await item.evaluateAll((els) => els.some((el) => el.getClientRects().length > 0 && el.closest('[role=menu]')?.getAttribute('data-state') === 'open'))
+    if (!open) return top.filter({ visible: true })
+  }
   // A menu that is closing still shows its entries for its exit animation: only an open one counts
   const open = (els) => els.some((el) => el.getClientRects().length > 0 && el.closest('[role=menu]')?.getAttribute('data-state') === 'open')
   if (!(await item.evaluateAll(open))) {

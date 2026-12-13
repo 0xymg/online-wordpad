@@ -7,7 +7,7 @@ import { effectiveParagraph } from "@/lib/paragraph-format";
 import { uiText } from "@/lib/i18n/ui";
 import { resolvedAlignment } from "@/lib/text-direction";
 
-import { createContext, memo, useCallback, useContext, useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
+import { createContext, Fragment, memo, useCallback, useContext, useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { EditorView } from "prosemirror-view";
 import { EditorState, Transaction, TextSelection, NodeSelection } from "prosemirror-state";
 import { toggleMark, setBlockType, wrapIn } from "prosemirror-commands";
@@ -17,11 +17,13 @@ import { undo, redo } from "prosemirror-history";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import ColorPicker from "./ColorPicker";
-import { RIBBON_TABS, RIBBON_TAB_CLASS, type RibbonTab } from "./ribbon-tabs";
 import { AccentImageSquare, AccentListBullets, AccentListNumbers, AccentSmiley, AccentTextIndent, AccentTextOutdent } from "./toolbar-accents";
 import { ensureEditorFont } from "@/lib/editor-fonts";
 import { DEFAULT_DOCUMENT_FONT, DEFAULT_DOCUMENT_FONT_CSS, primaryDocumentFont } from "@/lib/document-font";
-import { useT } from "./I18nProvider";
+import { useT, useLocale } from "./I18nProvider";
+import { SYMBOLS } from "./MenuBar";
+import { textBoxLabels } from "@/lib/text-box-i18n";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { EmojiClickData, EmojiStyle } from "emoji-picker-react";
 
 // Emoji picker is a large chunk — load it only when the popover opens.
@@ -31,7 +33,7 @@ import {
   TextB, TextItalic, TextUnderline, TextStrikethrough,
   TextAlignLeft, TextAlignCenter, TextAlignRight, TextAlignJustify,
   ListBullets, ListNumbers, TextOutdent, TextIndent,
-  Link, Quotes, Table, TextT, Highlighter, Smiley, ImageSquare, Minus, Code,
+  Link, Quotes, Table, TextT, Highlighter, Smiley, ImageSquare, Minus, Code, Textbox, SquareSplitVertical, BookOpenText, Sigma, CalendarBlank, GlobeSimple,
 } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -130,6 +132,8 @@ function TBtn({ onClick, active, disabled, tip, children }: {
    stacking them, without labels. Off, every element below renders exactly as
    before. */
 const SingleRow = createContext(false);
+/** Sheets-style colour accents (toolbar-accents.tsx): on in the one row and in the grouped bar. */
+const Accents = createContext(false);
 
 /* ── Row: a horizontal line of buttons inside a group ───────────────────── */
 function Row({ children, between }: { children: React.ReactNode; between?: boolean }) {
@@ -230,7 +234,7 @@ const HistoryGroup = memo(function HistoryGroup({ onUndo, onRedo, t, sz }: {
 // Static buttons + the emoji popover (lazy chunk) + table grid — none of it
 // depends on the selection, so it is memoized out of the per-tick render.
 const InsertGroup = memo(function InsertGroup({
-  onLinkAdd, onImageAdd, onInsertDivider, onPageBreakAdd, onInsertEmoji, onInsertTable, t, sz, nativeEmoji,
+  onLinkAdd, onImageAdd, onInsertDivider, onPageBreakAdd, onInsertEmoji, onInsertTable, t, sz, nativeEmoji, more,
 }: {
   onLinkAdd: () => void;
   onImageAdd: () => void;
@@ -241,9 +245,12 @@ const InsertGroup = memo(function InsertGroup({
   t: ReturnType<typeof useT>;
   sz: number;
   nativeEmoji?: boolean;
+  /** The grouped bar: Insert's other commands (text box, header and footer, contents, symbol,
+   *  date) after each row's icons. */
+  more?: [React.ReactNode, React.ReactNode];
 }) {
-  // One row: Sheets-style colour accents on the commands Word colours (toolbar-accents.tsx)
-  const accent = useContext(SingleRow);
+  // Sheets-style colour accents on the commands Word colours (toolbar-accents.tsx)
+  const accent = useContext(Accents);
   return (
     <Group label={t.toolbar.groupInsert}>
       {/* Row 1: link image divider pagebreak */}
@@ -254,6 +261,7 @@ const InsertGroup = memo(function InsertGroup({
         <TBtn onClick={onPageBreakAdd}  tip={t.toolbar.insertPageBreak}>
           <span className="text-[9px] font-bold leading-none tracking-tight">PB</span>
         </TBtn>
+        {more?.[0]}
       </Row>
       {/* Row 2: emoji + table */}
       <Row>
@@ -276,6 +284,7 @@ const InsertGroup = memo(function InsertGroup({
         </Popover>
         <TablePicker t={t} onPick={onInsertTable} /* the grid glyph is deliberately smaller; keep the ratio */
           sz={sz === SZ_COMPACT ? SZ_SM_COMPACT : SZ_SM} />
+        {more?.[1]}
       </Row>
     </Group>
   );
@@ -295,12 +304,14 @@ interface ToolbarProps {
   /** One row of small controls, full width, no group labels (features.compactToolbar). It is
    *  already as small as `compact` makes the bar, so scrolling changes nothing. */
   singleRow?: boolean;
-  /** With `singleRow`: tabs over the row (Home, Insert, Layout, View) after the File menu
-   *  (`fileMenu`, a button that drops its commands down); Home shows the toolbar's own groups,
-   *  Insert its Insert group then `panel`, the others `panel` alone. */
-  ribbon?: { tab: RibbonTab; onTab: (tab: RibbonTab) => void; panel: React.ReactNode; fileMenu?: React.ReactNode;
-    /** Where wordpad.info's Home and menu button go: before the tabs (see MenuBar's menuSlot). */
-    leadRef?: (element: HTMLElement | null) => void };
+  /** Two rows of small controls in named groups (Home's and Insert's commands), full width,
+   *  left-aligned (features.compactToolbar): between the one row and the large bar. */
+  grouped?: boolean;
+  /** With `grouped`: Insert's commands beyond the icons, from the menus' handlers. */
+  insertMore?: {
+    onImageUrlAdd?: () => void; onInsertTextBox: () => void; onHeaderFooter: () => void;
+    onInsertTOC: () => void; onInsertSymbol: (symbol: string) => void; onInsertDate: () => void;
+  };
   /** The emoji picker draws the system's emoji instead of loading images from a CDN. */
   nativeEmoji?: boolean;
 }
@@ -310,9 +321,11 @@ interface ToolbarProps {
 // must track every transaction), but unrelated Editor state (dialogs, toasts,
 // save status, word count) no longer reaches it.
 function Toolbar({
-  viewRef, schema, onInsertTable, onPageBreakAdd, onLinkAdd, onImageAdd, tick, compact: scrolled, nativeEmoji, singleRow, ribbon,
+  viewRef, schema, onInsertTable, onPageBreakAdd, onLinkAdd, onImageAdd, tick, compact: scrolled, nativeEmoji, singleRow, grouped, insertMore,
 }: ToolbarProps) {
-  const compact = scrolled || singleRow;
+  const compact = scrolled || singleRow || grouped;
+  const accents = !!(singleRow || grouped);
+  const { locale } = useLocale();
   const t = useT();
   const blockLabel = (value: string) =>
     value === "paragraph" ? t.toolbar.normal
@@ -451,7 +464,7 @@ function Toolbar({
     const children = new MutationObserver(mark);
     children.observe(row, { childList: true });
     return () => { observer.disconnect(); children.disconnect(); };
-  }, [singleRow, ribbon?.tab]);
+  }, [singleRow]);
 
   const home = (
     <>
@@ -561,16 +574,47 @@ function Toolbar({
         </Row>
         {/* Row 2: list + indent + code + quote */}
         <Row>
-          <TBtn onClick={() => cmd(wrapInList(schema.nodes.bullet_list))}  tip={t.toolbar.bulletedList}>   {singleRow ? <AccentListBullets size={sz} /> : <ListBullets size={sz} />}</TBtn>
-          <TBtn onClick={() => cmd(wrapInList(schema.nodes.ordered_list))} tip={t.toolbar.numberedList}>  {singleRow ? <AccentListNumbers size={sz} /> : <ListNumbers size={sz} />}</TBtn>
-          <TBtn onClick={() => adjustIndent(-1)}                           tip={t.format.decreaseIndent}> {singleRow ? <AccentTextOutdent size={sz} /> : <TextOutdent size={sz} />}</TBtn>
-          <TBtn onClick={() => adjustIndent(1)}                            tip={t.format.increaseIndent}> {singleRow ? <AccentTextIndent size={sz} /> : <TextIndent size={sz} />}</TBtn>
+          <TBtn onClick={() => cmd(wrapInList(schema.nodes.bullet_list))}  tip={t.toolbar.bulletedList}>   {accents ? <AccentListBullets size={sz} /> : <ListBullets size={sz} />}</TBtn>
+          <TBtn onClick={() => cmd(wrapInList(schema.nodes.ordered_list))} tip={t.toolbar.numberedList}>  {accents ? <AccentListNumbers size={sz} /> : <ListNumbers size={sz} />}</TBtn>
+          <TBtn onClick={() => adjustIndent(-1)}                           tip={t.format.decreaseIndent}> {accents ? <AccentTextOutdent size={sz} /> : <TextOutdent size={sz} />}</TBtn>
+          <TBtn onClick={() => adjustIndent(1)}                            tip={t.format.increaseIndent}> {accents ? <AccentTextIndent size={sz} /> : <TextIndent size={sz} />}</TBtn>
           <TBtn onClick={() => cmd(setBlockType(schema.nodes.code_block))} tip={t.toolbar.codeBlock}>     <Code size={sz} /></TBtn>
           <TBtn onClick={() => cmd(wrapIn(schema.nodes.blockquote))}       tip={t.toolbar.blockquote}>     <Quotes size={sz} /></TBtn>
         </Row>
       </Group>
     </>
   );
+  // The grouped bar's other Insert commands, as icons with their menu names as tooltips
+  const more: [React.ReactNode, React.ReactNode] | undefined = grouped && insertMore ? [
+    <Fragment key="1">
+      <TBtn onClick={insertMore.onInsertTextBox} tip={textBoxLabels(locale).insert}><Textbox size={sz} /></TBtn>
+      <TBtn onClick={insertMore.onHeaderFooter} tip={`${t.running.title}…`}><SquareSplitVertical size={sz} /></TBtn>
+      {insertMore.onImageUrlAdd && <TBtn onClick={insertMore.onImageUrlAdd} tip={t.insert.pictureUrl}><GlobeSimple size={sz} /></TBtn>}
+    </Fragment>,
+    <Fragment key="2">
+      <TBtn onClick={insertMore.onInsertTOC} tip={`${t.insert.tableOfContents}…`}><BookOpenText size={sz} /></TBtn>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label={t.insert.symbol} className={BTN} onMouseDown={(e) => { if (e.button === 0) e.preventDefault(); }}>
+                <Sigma size={sz} />
+              </button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">{t.insert.symbol}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="start" onCloseAutoFocus={returnToEditor}>
+          <div className="grid grid-cols-6 gap-0.5 p-1">
+            {SYMBOLS.map((sym) => (
+              <DropdownMenuItem key={sym} onSelect={() => insertMore.onInsertSymbol(sym)} className="h-7 w-7 justify-center p-0 text-sm">{sym}</DropdownMenuItem>
+            ))}
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <TBtn onClick={insertMore.onInsertDate} tip={t.insert.dateTime}><CalendarBlank size={sz} /></TBtn>
+    </Fragment>,
+  ] : undefined;
   const insertGroup = (
     <>
       {/* ── Insert ── */}
@@ -584,6 +628,7 @@ function Toolbar({
         t={t}
         sz={sz}
         nativeEmoji={nativeEmoji}
+        more={more}
       />
     </>
   );
@@ -596,53 +641,38 @@ function Toolbar({
     </>
   );
 
-  // One row: Mornin Sheets' ribbon density (28 px controls in a bordered strip, full width,
-  // left-aligned); md radii on every control. A narrow bar wraps whole groups onto more rows.
-  const tabName = (tab: RibbonTab) =>
-    tab === "home" ? t.toolbar.tabHome : tab === "insert" ? t.menu.insert : tab === "layout" ? t.toolbar.tabLayout : t.menu.view;
-  const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!ribbon || (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End")) return;
-    e.preventDefault();
-    const rtl = getComputedStyle(e.currentTarget).direction === "rtl", i = RIBBON_TABS.indexOf(ribbon.tab), n = RIBBON_TABS.length;
-    const step = (e.key === "ArrowRight") !== rtl ? 1 : -1;
-    const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (i + step + n) % n;
-    ribbon.onTab(RIBBON_TABS[next]);
-    e.currentTarget.querySelector<HTMLButtonElement>(`[data-edtr-tab="${RIBBON_TABS[next]}"]`)?.focus();
-  };
-  const row = !ribbon ? groups : ribbon.tab === "home" ? home : ribbon.tab === "insert" ? <>{insertGroup}{ribbon.panel}</> : ribbon.panel;
-
   if (singleRow) return (
-    // Sheets' ribbon: the tabs on the page's ground (from md), the commands in a card
+    // Sheets' ribbon density: the commands in a card on the page's ground (from md)
     <div className="bg-background px-2 pt-1 pb-1.5 select-none md:bg-[var(--docs-shell-bg,var(--background))]">
-      {ribbon && (
-        <div className="flex h-8 items-center">
-        {ribbon.leadRef && <div ref={ribbon.leadRef} data-edtr-menu-slot="" className="ms-1 flex shrink-0 items-center gap-0.5 border-e border-border/70 pe-1 empty:hidden" />}
-        {/* Sheets' tab strip: plain tabs, the selected one bold with a bar; a click keeps the
-            editor's focus, the arrow keys move along the tabs */}
-        {ribbon.fileMenu && <div className="flex shrink-0 items-center ps-1">{ribbon.fileMenu}</div>}
-        <div role="tablist" aria-label={t.view.toolbar} onKeyDown={onTabKey}
-          className="flex h-8 min-w-0 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none]">
-          {RIBBON_TABS.map((tab) => (
-            <button key={tab} type="button" role="tab" data-edtr-tab={tab} aria-selected={ribbon.tab === tab} tabIndex={ribbon.tab === tab ? 0 : -1}
-              onMouseDown={(e) => { if (e.button === 0) e.preventDefault(); }}
-              onClick={() => ribbon.onTab(tab)}
-              className={`${RIBBON_TAB_CLASS} aria-selected:font-semibold aria-selected:text-foreground aria-selected:after:absolute aria-selected:after:inset-x-2 md:aria-selected:after:inset-x-2.5 aria-selected:after:-bottom-0.5 aria-selected:after:h-[3px] aria-selected:after:rounded-full aria-selected:after:bg-primary aria-selected:after:content-['']`}>
-              {tabName(tab)}
-            </button>
-          ))}
-        </div>
-        </div>
-      )}
       <SingleRow.Provider value>
+      <Accents.Provider value>
         <div
           ref={rowRef}
           data-edtr-toolbar="row"
           className="flex min-h-10 flex-wrap items-center gap-x-0.5 gap-y-1 overflow-x-auto rounded-lg border border-border/80 bg-background px-1.5 py-1.5 shadow-xs dark:bg-card [&_button]:rounded-md [&_[data-slot=select-trigger]]:rounded-md"
           style={{ "--tb-ctl": "1.75rem" } as React.CSSProperties}
         >
-          {row}
+          {groups}
         </div>
+      </Accents.Provider>
       </SingleRow.Provider>
+    </div>
+  );
+
+  if (grouped) return (
+    // Between the one row and the large bar: the large bar's named groups of two rows, with the
+    // one row's 28 px controls in Sheets' card, full width and left-aligned. A narrow bar wraps
+    // whole groups; under 980 px they scroll sideways instead, keeping the bar two rows high.
+    <div className="bg-background px-2 pt-1 pb-1.5 select-none md:bg-[var(--docs-shell-bg,var(--background))]">
+      <Accents.Provider value>
+        <div
+          data-edtr-toolbar="grouped"
+          className="flex flex-wrap items-stretch gap-y-1 rounded-lg border border-border/80 bg-background px-1.5 pt-1 pb-0.5 shadow-xs dark:bg-card max-[979px]:flex-nowrap max-[979px]:overflow-x-auto max-[979px]:[scrollbar-width:none] [&_button]:rounded-md [&_[data-slot=select-trigger]]:rounded-md"
+          style={{ "--tb-ctl": "1.75rem", "--tb-label-pt": "0.125rem" } as React.CSSProperties}
+        >
+          {groups}
+        </div>
+      </Accents.Provider>
     </div>
   );
 

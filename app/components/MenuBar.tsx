@@ -145,10 +145,9 @@ export interface MenuBarProps {
   titleBar?: boolean;
   /** Embed mode: the menus as one menu button in the host's bar (EditorEmbed.menu). */
   hostMenu?: EditorEmbed["menu"];
-  /** wordpad.info with the one-row toolbar (Mornin Docs' layout): no menu row; Home and the
-   *  menus under one menu button go into `menuSlot`, the start of the ribbon's tab row. */
-  menuInRibbon?: boolean;
-  menuSlot?: HTMLElement | null;
+  /** With the grouped toolbar (features.compactToolbar): the menu row full width and
+   *  left-aligned over it; on a phone the seven menus fold under one menu button. */
+  menuRowWide?: boolean;
   /** Feature switches of an embedding host (default on). */
   canImport?: boolean;
   canExport?: boolean;
@@ -175,12 +174,12 @@ const noSlot = () => () => {};
 const nullSlot = () => null;
 // A phone: no room beside the host's menu for a submenu, so each one opens over its parent, 24px in.
 const NARROW = "(max-width: 639px)";
-export const subscribeNarrow = (onChange: () => void) => {
+const subscribeNarrow = (onChange: () => void) => {
   const m = window.matchMedia(NARROW);
   m.addEventListener("change", onChange);
   return () => m.removeEventListener("change", onChange);
 };
-export const narrowNow = () => window.matchMedia(NARROW).matches;
+const narrowNow = () => window.matchMedia(NARROW).matches;
 const STACKED_SUB_OFFSET = -184; // the host menu's 13rem (208px) less 24px
 
 /** One of the seven menus: its own menu in the menu row, or a submenu of the host's menu button. */
@@ -265,7 +264,7 @@ function MenuBar({
   pageNumbers, onPageNumbersChange, pageNumberFormat, onPageNumberFormatChange,
   isDark, onToggleDark,
   user, onLogin, onLogout, onOpenProfile,
-  embedded = false, titleBar = true, hostMenu, menuInRibbon = false, menuSlot = null, canImport = true, canExport = true, canExportPdf = true, canVersions = true, canTemplates = true,
+  embedded = false, titleBar = true, hostMenu, menuRowWide = false, canImport = true, canExport = true, canExportPdf = true, canVersions = true, canTemplates = true,
 }: MenuBarProps) {
   const t = useT();
   const isMac = useSyncExternalStore(subscribePlatform, macPlatform, serverPlatform);
@@ -350,10 +349,12 @@ function MenuBar({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const restoreEditorAfterReferenceUpdate = useRef(false);
   const insertTriggerRef = useRef<HTMLButtonElement>(null);
-  const localMenu = menuInRibbon && !hostMenu;
-  const hosted = !!hostMenu || localMenu;
   const slot = useSyncExternalStore(hostMenu?.slot.subscribe ?? noSlot, hostMenu?.slot.getSnapshot ?? nullSlot, nullSlot);
-  const narrow = useSyncExternalStore(hosted ? subscribeNarrow : noSlot, hosted ? narrowNow : serverPlatform, serverPlatform);
+  const watchNarrow = !!hostMenu || menuRowWide;
+  const narrow = useSyncExternalStore(watchNarrow ? subscribeNarrow : noSlot, watchNarrow ? narrowNow : serverPlatform, serverPlatform);
+  // the menus as submenus of one button: the host's, or the menu row's own on a phone
+  const folded = !hostMenu && menuRowWide && narrow;
+  const hosted = !!hostMenu || folded;
 
   const goHome = () => {
     if (user || embedded) onShowHome();
@@ -817,7 +818,7 @@ function MenuBar({
     </>
   );
 
-  // The menus under one menu button: the host's (in its bar) or wordpad.info's own (in the ribbon)
+  // The menus under one menu button: the host's (in its bar) or the menu row's own on a phone
   const menuButton = (trigger: ReactElement) => (
           <Menubar className="h-auto border-0 bg-transparent p-0 shadow-none">
             <MenubarMenu>
@@ -910,19 +911,22 @@ function MenuBar({
       </div>
       </div>
       </div>}
-      {/* Menu row stays available while the title bar is collapsed; with the one-row toolbar,
-          Home and the menu button head the ribbon's tab row instead, as in Mornin Docs. */}
-      {localMenu ? menuSlot && createPortal(
-        <>
-          <HomeBtn onClick={goHome} label={t.header.home} />
-          {menuButton(
+      {/* Menu row stays available while the title bar is collapsed. Over the grouped toolbar it
+          runs full width from the left, as the toolbar does; a phone folds it into one button. */}
+      {menuRowWide ? (
+        <div data-edtr-menu-row="" className="flex h-8 items-center gap-1 px-3">
+          {!embedded && <HomeBtn onClick={goHome} label={t.header.home} />}
+          {folded ? menuButton(
             <button type="button" aria-label={t.header.menu} title={t.header.menu} data-edtr-menu=""
               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-foreground/70 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[state=open]:bg-accent data-[state=open]:text-accent-foreground">
               <List size={17} aria-hidden="true" />
             </button>
+          ) : (
+            <Menubar className="h-8 gap-[14px] rounded-none border-0 bg-transparent p-0 shadow-none">
+              {menuGroups}
+            </Menubar>
           )}
-        </>,
-        menuSlot,
+        </div>
       ) : (
       <Menubar className="h-8 rounded-none border-0 bg-transparent px-0">
       <div className="max-w-[800px] w-full mx-auto flex items-center gap-[15px]">
