@@ -19,6 +19,9 @@ const MENUS = ["File", "Edit", "View", "Insert", "Format", "Table", "Help"];
       const bar = page.locator("[data-edtr-toolbar=grouped]");
       await bar.waitFor();
       assert.equal(await page.locator("[role=tablist]").count(), 0, `${width}px: no tabs`);
+      // Home sits by the EDTRDocs name in the title bar, not in the menu row
+      assert.equal(await page.locator(".editor-title-bar button[aria-label=Home]").count(), 1, `${width}px: Home by the name`);
+      assert.equal(await page.locator("[data-edtr-menu-row] button[aria-label=Home]").count(), 0, `${width}px: no Home in the menu row`);
 
       // two rows high at every width: wider than the screen, the groups scroll instead of wrapping
       const box = await bar.boundingBox();
