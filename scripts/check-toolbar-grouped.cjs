@@ -20,8 +20,8 @@ const MENUS = ["File", "Edit", "View", "Insert", "Format", "Table", "Help"];
       await bar.waitFor();
       assert.equal(await page.locator("[role=tablist]").count(), 0, `${width}px: no tabs`);
       // Home sits by the EDTRDocs name in the title bar, not in the menu row
-      assert.equal(await page.locator(".editor-title-bar button[aria-label=Home]").count(), 1, `${width}px: Home by the name`);
-      assert.equal(await page.locator("[data-edtr-menu-row] button[aria-label=Home]").count(), 0, `${width}px: no Home in the menu row`);
+      assert.equal(await page.locator(".editor-title-bar button[aria-label^=Home]").count(), 1, `${width}px: Home by the name`);
+      assert.equal(await page.locator("[data-edtr-menu-row] button[aria-label^=Home]").count(), 0, `${width}px: no Home in the menu row`);
 
       // two rows high at every width: wider than the screen, the groups scroll instead of wrapping
       const box = await bar.boundingBox();
@@ -48,7 +48,9 @@ const MENUS = ["File", "Edit", "View", "Insert", "Format", "Table", "Help"];
         await page.keyboard.press("Escape");
         await page.waitForFunction(() => !document.querySelector("[role=menu][data-state=open]"));
       } else {
-        assert.equal(await page.locator("[data-edtr-menu-row] [role=menubar]").count(), 0, "phone: no menu row");
+        // the row holds the one menu button, no menu names
+        const triggers = await page.locator("[data-edtr-menu-row] [role=menubar] > [role=menuitem]").evaluateAll((els) => els.map((e) => (e.hasAttribute("data-edtr-menu") ? "☰" : e.textContent.trim())));
+        assert.deepEqual(triggers, ["☰"], `phone: only the menu button in the row (${triggers.join(" | ")})`);
         await page.locator("[data-edtr-menu]").click();
         const menu = page.locator("[role=menu][data-state=open]");
         await menu.waitFor();
@@ -59,9 +61,10 @@ const MENUS = ["File", "Edit", "View", "Insert", "Format", "Table", "Help"];
       }
       // Insert's own commands work from the bar
       await page.locator(".ProseMirror").click();
+      const year = String(new Date().getFullYear());
+      const before = (await page.locator(".ProseMirror").innerText()).split(year).length;
       await bar.getByRole("button", { name: "Date & time", exact: true }).click();
-      await page.getByRole("dialog").waitFor();
-      await page.keyboard.press("Escape");
+      await page.waitForFunction(([y, n]) => document.querySelector(".ProseMirror").innerText.split(y).length > n, [year, before]);
       assert.deepEqual(errors, []);
       await page.close();
     }

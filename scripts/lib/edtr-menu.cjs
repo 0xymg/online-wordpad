@@ -10,7 +10,11 @@ async function edtrMenu(page, name) {
   if (await top.evaluateAll((els) => els.some((el) => el.getClientRects().length > 0))) {
     // an entry of an open menu with this name (a submenu) wins over the row's trigger
     const open = await item.evaluateAll((els) => els.some((el) => el.getClientRects().length > 0 && el.closest('[role=menu]')?.getAttribute('data-state') === 'open'))
-    if (!open) return top.filter({ visible: true })
+    if (!open) {
+      // another menu (a context menu, one closing) gone first, or its dismissal takes this click
+      await page.waitForFunction(() => !document.querySelector('[role=menu]'), null, { timeout: 5000 }).catch(() => {})
+      return top.filter({ visible: true })
+    }
   }
   // A menu that is closing still shows its entries for its exit animation: only an open one counts
   const open = (els) => els.some((el) => el.getClientRects().length > 0 && el.closest('[role=menu]')?.getAttribute('data-state') === 'open')

@@ -2539,7 +2539,6 @@ export default function Editor({
   }, []);
   const showHome = useCallback(() => openHome(), [openHome]);
   // A guest has no document library: Home is the landing page, as the menu's Home (MenuBar).
-  const goLanding = useCallback(() => { window.location.href = "/"; }, []);
   const showShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const showAbout = useCallback(() => setAboutOpen(true), []);
   const updateDocumentLayout = useCallback((change: (layout: DocumentLayout) => DocumentLayout) => {
