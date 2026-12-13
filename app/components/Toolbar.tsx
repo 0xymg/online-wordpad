@@ -33,7 +33,7 @@ import {
   TextB, TextItalic, TextUnderline, TextStrikethrough,
   TextAlignLeft, TextAlignCenter, TextAlignRight, TextAlignJustify,
   ListBullets, ListNumbers, TextOutdent, TextIndent,
-  Link, Quotes, Table, TextT, Highlighter, Smiley, ImageSquare, Minus, Code, Textbox, SquareSplitVertical, BookOpenText, Sigma, CalendarBlank, GlobeSimple, Files,
+  Link, Quotes, Table, TextT, Highlighter, Smiley, ImageSquare, Minus, Code, Textbox, SquareSplitVertical, BookOpenText, Sigma, CalendarBlank, GlobeSimple, PageBreak,
 } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -264,7 +264,7 @@ const InsertGroup = memo(function InsertGroup({
         <TBtn onClick={onImageAdd}      tip={t.toolbar.insertImage}>      {accent ? <AccentImageSquare size={sz} /> : <ImageSquare size={sz} />}</TBtn>
         <TBtn onClick={onInsertDivider} tip={t.toolbar.insertDivider}>    <Minus size={sz} /></TBtn>
         <TBtn onClick={onPageBreakAdd}  tip={t.toolbar.insertPageBreak}>
-          {grouped ? <Files size={sz} aria-hidden="true" /> : <span className="text-[9px] font-bold leading-none tracking-tight">PB</span>}
+          {grouped ? <PageBreak size={sz} aria-hidden="true" /> : <span className="text-[9px] font-bold leading-none tracking-tight">PB</span>}
         </TBtn>
         {more?.[0]}
       </Row>
