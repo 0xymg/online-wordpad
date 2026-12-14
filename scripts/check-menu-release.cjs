@@ -80,20 +80,39 @@ async function run(name, launch, dir) {
       if (after.dialog > before.dialog) await page.keyboard.press('Escape');
       if (before.doc !== after.doc) { await closeMenus(); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); }
     }
-    // the right button's quick press and release, and a slower one let go once the menu has settled
+    // The right button's quick press and release, and a Control-click's (macOS: the main button): the menu,
+    // still sliding in, is under the pointer. A release held until the menu settles lands beside the items
+    // here, so it passes either way; it is kept for the menu staying open.
     await gesture('right-quick', async () => { await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); });
     await gesture('right-held', async () => { await page.mouse.down({ button: 'right' }); await page.waitForTimeout(300); await page.mouse.up({ button: 'right' }); });
-    // macOS: a Control-click opens the context menu with the main button
     await gesture('control-click', async () => {
       await page.keyboard.down('Control');
-      await page.mouse.down({ button: 'left' }); await page.waitForTimeout(150); await page.mouse.up({ button: 'left' });
+      await page.mouse.down({ button: 'left' }); await page.mouse.up({ button: 'left' });
       await page.keyboard.up('Control');
     });
+
+    // The same releases on an open item, whatever the menu's timing and place: the right button's, a
+    // Control-click's, and the main button's own (a release the item never saw pressed)
+    const top = page.locator('.ProseMirror td').filter({ hasText: 'A0' });
+    for (const [label, init] of [['release-right', { button: 2 }], ['release-control', { button: 0, ctrlKey: true }], ['release-main', { button: 0 }]]) {
+      await closeMenus();
+      await top.evaluate((td) => td.scrollIntoView({ block: 'center' }));
+      await top.click({ button: 'right' });
+      const item = page.getByRole('menuitem', { name: 'Toggle header column', exact: true });
+      await item.waitFor();
+      await page.waitForTimeout(250);
+      const before = await state();
+      await item.evaluate((el, init) => el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, composed: true, pointerType: 'mouse', pointerId: 1, buttons: 0, ...init })), init);
+      await page.waitForTimeout(400);
+      const after = await state();
+      const picked = before.doc !== after.doc || after.menu === 0;
+      results.push({ engine: name, gesture: label, opened: true, releasedOver: 'Toggle header column', picked, menuOpen: after.menu > 0, docChanged: before.doc !== after.doc });
+      if (before.doc !== after.doc) { await closeMenus(); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); }
+    }
     for (const r of results.filter((r) => r.engine === name)) console.log(JSON.stringify(r));
 
     // A click on an item still picks it (the menu opened away from the bottom, so the release is not on it)
     await closeMenus();
-    const top = page.locator('.ProseMirror td').filter({ hasText: 'A0' });
     await top.evaluate((td) => td.scrollIntoView({ block: 'center' }));
     await top.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Table properties', exact: true }).click();
@@ -198,5 +217,5 @@ async function run(name, launch, dir) {
     if (!menuBar.mainReleasePicks) failures.push(`${name}: menu bar's main-button release no longer picks`);
   }
   if (failures.length) throw new Error('FAIL\n' + failures.join('\n') + '\nArtifacts: ' + dir);
-  console.log('PASS right press/release, held right release and Control-click on a table cell at the bottom pick nothing (Chromium, WebKit); a click picks; the menu bar and the Symbol dropdown ignore another button\'s release and keep the main button\'s press-drag-release. Artifacts: ' + dir);
+  console.log('PASS right press/release, held right release and Control-click on a table cell at the bottom, and a right, Control or main-button release on an open item, pick nothing (Chromium, WebKit); a click picks; the menu bar and the Symbol dropdown ignore another button\'s release and keep the main button\'s press-drag-release. Artifacts: ' + dir);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
