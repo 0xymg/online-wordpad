@@ -5,6 +5,7 @@ import { Check, CaretRight, Circle } from "@/app/components/icons"
 import { Menubar as MenubarPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
+import { dropdownItemPointerUp } from "./menu-release"
 
 function Menubar({
   className,
@@ -107,6 +108,7 @@ function MenubarItem({
         className
       )}
       {...props}
+      onPointerUp={dropdownItemPointerUp(props.onPointerUp)}
     />
   )
 }
@@ -126,6 +128,7 @@ function MenubarCheckboxItem({
       )}
       checked={checked}
       {...props}
+      onPointerUp={dropdownItemPointerUp(props.onPointerUp)}
     >
       <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center">
         <MenubarPrimitive.ItemIndicator>
@@ -150,6 +153,7 @@ function MenubarRadioItem({
         className
       )}
       {...props}
+      onPointerUp={dropdownItemPointerUp(props.onPointerUp)}
     >
       <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center">
         <MenubarPrimitive.ItemIndicator>

@@ -5,6 +5,7 @@ import { Check, CaretRight, Circle } from "@/app/components/icons"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
+import { contextItemPointerUp } from "./menu-release"
 
 function ContextMenu({
   ...props
@@ -130,6 +131,7 @@ function ContextMenuItem({
         className
       )}
       {...props}
+      onPointerUp={contextItemPointerUp(props.onPointerUp)}
     />
   )
 }
@@ -149,6 +151,7 @@ function ContextMenuCheckboxItem({
       )}
       checked={checked}
       {...props}
+      onPointerUp={contextItemPointerUp(props.onPointerUp)}
     >
       <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
@@ -173,6 +176,7 @@ function ContextMenuRadioItem({
         className
       )}
       {...props}
+      onPointerUp={contextItemPointerUp(props.onPointerUp)}
     >
       <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
