@@ -198,5 +198,5 @@ async function run(name, launch, dir) {
     if (!menuBar.mainReleasePicks) failures.push(`${name}: menu bar's main-button release no longer picks`);
   }
   if (failures.length) throw new Error('FAIL\n' + failures.join('\n') + '\nArtifacts: ' + dir);
-  console.log('PASS right press/release, held right release and Control-click on a table cell at the bottom pick nothing (Chromium, WebKit); a click picks; menu bar ignores another button\'s release, keeps the main button\'s. Artifacts: ' + dir);
+  console.log('PASS right press/release, held right release and Control-click on a table cell at the bottom pick nothing (Chromium, WebKit); a click picks; the menu bar and the Symbol dropdown ignore another button\'s release and keep the main button\'s press-drag-release. Artifacts: ' + dir);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
