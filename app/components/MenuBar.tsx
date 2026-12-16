@@ -352,9 +352,11 @@ function MenuBar({
   const slot = useSyncExternalStore(hostMenu?.slot.subscribe ?? noSlot, hostMenu?.slot.getSnapshot ?? nullSlot, nullSlot);
   const watchNarrow = !!hostMenu || menuRowWide;
   const narrow = useSyncExternalStore(watchNarrow ? subscribeNarrow : noSlot, watchNarrow ? narrowNow : serverPlatform, serverPlatform);
-  // the menus as submenus of one button: the host's, or the menu row's own on a phone
-  const folded = !hostMenu && menuRowWide && narrow;
-  const hosted = !!hostMenu || folded;
+  // the menus as submenus of one button: the host's (a narrowOnly host's on a phone only, once its
+  // slot is there), or the menu row's own on a phone
+  const hostNow = !!hostMenu && (!hostMenu.narrowOnly || (narrow && slot !== null));
+  const folded = !hostNow && menuRowWide && narrow;
+  const hosted = hostNow || folded;
 
   const goHome = () => {
     if (user || embedded) onShowHome();
@@ -841,7 +843,7 @@ function MenuBar({
           </Menubar>
   );
 
-  if (hostMenu) return slot ? createPortal(menuButton(hostMenu.trigger), slot) : null;
+  if (hostMenu && hostNow) return slot ? createPortal(menuButton(hostMenu.trigger), slot) : null;
 
   return (
     <div className="border-b border-border bg-card">
