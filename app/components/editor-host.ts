@@ -79,10 +79,13 @@ export interface EditorEmbed {
    *  submenus, rendered into the element `slot` gives (null: not shown yet). The editor then
    *  shows no menu row, no Home button (the host has its own) and no title bar (the host shows the
    *  name: see `name`, `features.titleBar`). Absent: the menu row as usual.
+   *  `narrowOnly`: only on a phone (under 640px, where the menu row folds into one button anyway);
+   *  wider, and while `slot` gives null, the menu row as usual.
    *  Same identity for the editor's lifetime. */
   menu?: {
     slot: { subscribe(onChange: () => void): () => void; getSnapshot(): HTMLElement | null };
     trigger: ReactElement;
+    narrowOnly?: boolean;
   };
   /** Version history kept by the host (its own storage, its own panel): File → Version history
    *  calls `open` instead of opening the editor's dialog, whatever `features.versionHistory`
