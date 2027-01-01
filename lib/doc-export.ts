@@ -567,6 +567,7 @@ class DocxBuilder {
       }
       return originalGrid[c] || Math.floor(9000 / map.width);
     });
+    let leading = true;
     table.forEach((row, rowOffset) => {
       const cells: TableCell[] = [];
       row.forEach((cell, cellOffset) => {
@@ -584,7 +585,9 @@ class DocxBuilder {
           shading: isHeader ? { type: ShadingType.CLEAR, fill: "F3F4F6" } : undefined,
         }));
       });
-      rows.push(new TableRow({ children: cells }));
+      // a leading row of header cells only is Word's repeated header row, which the import reads back as one
+      if (!(row.childCount && row.children.every(cell => cell.type.name === "table_header"))) leading = false;
+      rows.push(new TableRow({ children: cells, ...(leading ? { tableHeader: true } : {}) }));
     });
     return new Table({ width: { size: columnWidths.reduce((sum, w) => sum + w, 0), type: WidthType.DXA }, columnWidths, rows });
   }

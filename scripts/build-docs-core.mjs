@@ -145,7 +145,7 @@ const stubCss = {
 
 const js = await esbuild.build({
   absWorkingDir: root,
-  entryPoints: { index: path.join(pkgDir, "src/index.ts"), templates: path.join(pkgDir, "src/templates.ts") },
+  entryPoints: { index: path.join(pkgDir, "src/index.ts"), templates: path.join(pkgDir, "src/templates.ts"), docx: path.join(pkgDir, "src/docx.ts") },
   outdir: dist,
   entryNames: "[name]",
   chunkNames: "chunks/[name]-[hash]",
@@ -368,6 +368,7 @@ for (const file of fs.readdirSync(path.join(root, "public/pdf-fonts")).sort()) {
   }
   fs.writeFileSync(path.join(dist, "index.d.ts"), `export * from "./types/packages/docs-core/src/index";\n`)
   fs.writeFileSync(path.join(dist, "templates.d.ts"), `export * from "./types/packages/docs-core/src/templates";\n`)
+  fs.writeFileSync(path.join(dist, "docx.d.ts"), `export * from "./types/packages/docs-core/src/docx";\n`)
   // A consumer without the repo's paths must be able to read them.
   const check = path.join(root, "node_modules/.cache/docs-core/types-check")
   fs.rmSync(check, { recursive: true, force: true })
