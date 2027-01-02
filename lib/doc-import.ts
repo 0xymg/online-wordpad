@@ -22,7 +22,8 @@ export async function fileToHtml(
   const ext = (file.name.split(".").pop() || "").toLowerCase();
 
   if (ext === "docx") {
-    const [mammoth, { prepareDocxFormatting }, { prepareTextBoxImport }, { prepareReferenceImport }, { prepareNoteImport }, { prepareBibliographyImport }, { mySchema }] = await Promise.all([
+    const [{ normalizeForeignDocx, restoreHorizontalRules }, mammoth, { prepareDocxFormatting }, { prepareTextBoxImport }, { prepareReferenceImport }, { prepareNoteImport }, { prepareBibliographyImport }, { mySchema }] = await Promise.all([
+      import("./docx-normalize"),
       import("mammoth"),
       import("./docx-formatting"),
       import("./text-box-docx"),
@@ -31,7 +32,7 @@ export async function fileToHtml(
       import("./bibliography-docx"),
       import("@/app/components/editor-schema"),
     ]);
-    const bibliography = await prepareBibliographyImport(await file.arrayBuffer());
+    const bibliography = await prepareBibliographyImport(await normalizeForeignDocx(await file.arrayBuffer()));
     const notes = await prepareNoteImport(bibliography.arrayBuffer, { allowFootnotes: FOOTNOTE_EDITING_ENABLED });
     const boxes = await prepareTextBoxImport(notes.arrayBuffer);
     const references = await prepareReferenceImport(boxes.arrayBuffer);
@@ -44,7 +45,7 @@ export async function fileToHtml(
         ignoreEmptyParagraphs: false,
       },
     );
-    const restored = notes.restore(boxes.restore(references.restore(prepared.restore(result.value || "<p></p>"))), mySchema);
+    const restored = notes.restore(restoreHorizontalRules(boxes.restore(references.restore(prepared.restore(result.value || "<p></p>")))), mySchema);
     if (!Object.keys(restored.notes).length && !restored.hasSettings) return { html: bibliography.restore(restored.html), name };
     const carrier = document.createElement("div");
     carrier.setAttribute("data-edtr-notes-import", JSON.stringify({ notes: restored.notes, notePolicy: restored.notePolicy, sectionNotePolicies: restored.sectionNotePolicies }));
